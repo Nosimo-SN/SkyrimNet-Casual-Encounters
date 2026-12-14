@@ -1,0 +1,13 @@
+build/
+vcpkg_installed/
+.vs/
+out/
+*.user
+*.pex
+dist/
+build.log
+papyrus.log
+backup/
+release/
+*.zip
+deploy.local.txt

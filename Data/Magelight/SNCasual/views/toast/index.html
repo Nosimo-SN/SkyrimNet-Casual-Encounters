@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SNCasual notices</title>
+<style>
+  /* A click-through HUD page: transparent, and empty when there is nothing to show. */
+  :root {
+    --bg: rgba(20, 17, 13, 0.92);
+    --line: #3a332a;
+    --text: #e9e2d4;
+    --muted: #a39a89;
+    --accent: #c9a45c;
+  }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif; color: var(--text); }
+  /* Top centre, just below the compass (a minimap in the top-right corner would cover it there). */
+  #stack { position: absolute; top: 14%; left: 50%; transform: translateX(-50%); width: 420px; display: flex;
+    flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .toast { box-sizing: border-box; max-width: 100%; min-width: 220px; padding: 9px 14px 10px 12px;
+    background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--accent);
+    border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    opacity: 0; transform: translateY(-12px); transition: opacity 0.35s ease, transform 0.35s ease; }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.hide { opacity: 0; transform: translateY(-12px); }
+  .title { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .text { font-size: 15px; margin-top: 2px; line-height: 1.3; }
+</style>
+</head>
+<body>
+<div id="stack"></div>
+<script>
+"use strict";
+const ml = window.magelight || { on() { return () => {}; }, send() {} };
+const MAX = 4;
+const stack = document.getElementById("stack");
+
+// Where the player put the popup (Effects tab, "Place popup"): the card's top-centre, in % of the screen.
+function place(x, y) {
+  if (!isFinite(x) || !isFinite(y)) return;
+  const half = stack.offsetWidth / 2;
+  const px = Math.min(Math.max(innerWidth * x / 100, half), innerWidth - half);  // keep it on screen
+  const py = Math.min(Math.max(innerHeight * y / 100, 0), innerHeight - 70);
+  stack.style.left = px + "px";
+  stack.style.top = py + "px";
+}
+
+function removeToast(el) {
+  if (el.dataset.gone) return;
+  el.dataset.gone = "1";
+  el.classList.add("hide");
+  setTimeout(() => el.remove(), 400);
+}
+
+function showToast(text, seconds, heading) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  const title = document.createElement("div");
+  title.className = "title";
+  title.textContent = heading || "Scene started";
+  const body = document.createElement("div");
+  body.className = "text";
+  body.textContent = text;
+  el.append(title, body);
+  stack.appendChild(el);
+  // Oldest go first when too many are on screen.
+  const live = [...stack.children].filter((c) => !c.dataset.gone);
+  for (let i = 0; i < live.length - MAX; i++) removeToast(live[i]);
+  // A timer, not requestAnimationFrame: Magelight pauses animation frames while a view counts as hidden.
+  setTimeout(() => el.classList.add("show"), 30);
+  setTimeout(() => removeToast(el), Math.max(2, Math.min(15, seconds || 5)) * 1000);
+}
+
+// SNCasual.dll calls InteropCall(view, "sncasual_toast", json); Magelight calls window.sncasual_toast(json),
+// the same way Canine Drives' popup page receives its window.toast(json).
+window.sncasual_toast = function (t) {
+  let d = t;
+  try { if (typeof t === "string") d = JSON.parse(t); } catch (e) { d = { text: String(t) }; }
+  if (d && d.text) { place(d.x, d.y); showToast(d.text, Number(d.seconds), d.title); }
+  try { ml.send("sncasual_toast_ack", "1"); } catch (e) {}
+};
+window.snceShowToast = showToast;  // for testing in a browser
+</script>
+</body>
+</html>

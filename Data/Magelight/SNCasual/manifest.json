@@ -1,0 +1,35 @@
+{
+  "modId": "SNCasual",
+  "name": "SkyrimNet Casual Encounters",
+  "version": "0.9.0",
+  "minHost": "1.11.0",
+  "session": "isolated",
+  "network": "file",
+  "views": {
+    "config": {
+      "path": "views/config/index.html",
+      "layer": "panel",
+      "fullscreen": true,
+      "loadOnShow": true,
+      "hotkeyPause": true,
+      "gamepad": true,
+      "launcher": { "title": "SkyrimNet Casual Encounters", "icon": "icon.png" },
+      "sounds": { "open": "UIJournalOpen", "close": "UIJournalClose" }
+    },
+    "toast": {
+      "path": "views/toast/index.html",
+      "layer": "hud",
+      "fullscreen": true,
+      "clickThrough": true,
+      "startVisible": true,
+      "vr": { "mode": "head" }
+    },
+    "consent": {
+      "path": "views/consent/index.html",
+      "layer": "popup",
+      "fullscreen": true,
+      "startVisible": false,
+      "gamepad": true
+    }
+  }
+}

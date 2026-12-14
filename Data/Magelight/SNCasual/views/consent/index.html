@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SNCasual consent</title>
+<style>
+  /* Classic mode asks before any scene that includes the player. SNCasual.dll shows this view,
+     takes UI mode (the game pauses) and calls window.sncasual_consent_ask(json). */
+  :root {
+    --bg: rgba(20, 17, 13, 0.95);
+    --line: #3a332a;
+    --text: #e9e2d4;
+    --muted: #a39a89;
+    --accent: #c9a45c;
+    --accent-2: #8f7440;
+  }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font: 16px/1.45 Georgia, "Times New Roman", serif; color: var(--text); }
+  #shade { position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: none; }
+  #box { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(460px, 86vw);
+    padding: 16px 20px 18px; background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--accent);
+    border-radius: 6px; box-shadow: 0 6px 22px rgba(0,0,0,0.55); text-align: center; display: none; }
+  body.open #shade, body.open #box { display: block; }
+  .title { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .text { margin: 10px 0 16px; font-size: 17px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; }
+  button { min-width: 110px; padding: 8px 16px; font: inherit; color: var(--text); background: #24201a;
+    border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  button:hover, button:focus-visible, button[data-ml-focused] { border-color: var(--accent); outline: none; }
+  button.yes { background: var(--accent-2); border-color: var(--accent); }
+  .hint { margin-top: 10px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="shade"></div>
+<div id="box" role="alertdialog" aria-labelledby="title" aria-describedby="text">
+  <div class="title" id="title">SkyrimNet Casual Encounters</div>
+  <div class="text" id="text"></div>
+  <div class="buttons">
+    <button class="yes" id="yes" data-ml-sound="click">Yes</button>
+    <button id="no" data-ml-sound="click">No</button>
+  </div>
+  <div class="hint">Y / Enter = yes, N / Escape = no</div>
+</div>
+<script>
+"use strict";
+const ml = window.magelight || { send(c, p) { console.log("send", c, p); }, on() { return () => {}; } };
+let current = null;  // the request id being asked
+
+function answer(a) {
+  if (current == null) return;
+  const id = current; current = null;
+  document.body.classList.remove("open");
+  ml.send("sncasual_consent", { id, answer: a });
+}
+
+// SNCasual.dll: InteropCall(view, "sncasual_consent_ask", {"id":..,"text":..,"title":..}).
+window.sncasual_consent_ask = function (t) {
+  let d = t;
+  try { if (typeof t === "string") d = JSON.parse(t); } catch (e) { d = { text: String(t) }; }
+  current = Number(d.id) || 0;
+  document.getElementById("text").textContent = d.text || "Join in?";
+  if (d.title) document.getElementById("title").textContent = d.title;
+  document.body.classList.add("open");
+  setTimeout(() => document.getElementById("yes").focus(), 30);
+  ml.send("sncasual_consent", { id: current, answer: "shown" });
+};
+
+document.getElementById("yes").addEventListener("click", () => answer("yes"));
+document.getElementById("no").addEventListener("click", () => answer("no"));
+document.addEventListener("keydown", (e) => {
+  if (current == null) return;
+  if (e.code === "KeyY" || e.code === "Enter" || e.code === "NumpadEnter") { e.preventDefault(); answer(document.activeElement && document.activeElement.id === "no" ? "no" : "yes"); }
+  else if (e.code === "KeyN") { e.preventDefault(); answer("no"); }
+  // Escape: Magelight closes UI mode and SNCasual.dll counts that as no.
+});
+window.snceTestConsent = () => window.sncasual_consent_ask({ id: 1, text: "Lydia wants you, right here and now. Go along with it?" });  // browser testing
+</script>
+</body>
+</html>

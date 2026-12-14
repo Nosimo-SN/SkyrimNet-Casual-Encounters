@@ -1,0 +1,458 @@
+#include "Scanner.h"
+
+#include "Arousal.h"
+#include "Rules.h"
+#include "Settings.h"
+#include "SkyrimNet.h"
+
+namespace SNCasual
+{
+    namespace
+    {
+        bool InDialogue(RE::Actor* a_actor)
+        {
+            auto* topics = RE::MenuTopicManager::GetSingleton();
+            if (!topics) {
+                return false;
+            }
+            const auto speaker = topics->speaker.get();
+            const auto last = topics->lastSpeaker.get();
+            return (speaker && speaker.get() == a_actor) || (last && last.get() == a_actor);
+        }
+
+        bool EditorIdContains(const char* a_editorId, std::string_view a_needle)
+        {
+            if (!a_editorId) {
+                return false;
+            }
+            std::string_view id{ a_editorId };
+            return id.find(a_needle) != std::string_view::npos;
+        }
+
+        bool RaceExcluded(RE::TESRace* a_race, const std::vector<std::string>& a_list)
+        {
+            if (!a_race) {
+                return false;
+            }
+            const char* edid = a_race->GetFormEditorID();
+            if (!edid || !*edid) {
+                return false;
+            }
+            for (const auto& name : a_list) {
+                if (_stricmp(name.c_str(), edid) == 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // "Plugin.esp|0x123456" -> faction, or nullptr.
+        RE::TESFaction* ResolveFaction(const std::string& a_ref)
+        {
+            const auto bar = a_ref.find('|');
+            if (bar == std::string::npos) {
+                return nullptr;
+            }
+            const auto plugin = a_ref.substr(0, bar);
+            const auto idText = a_ref.substr(bar + 1);
+            RE::FormID localId = 0;
+            try {
+                localId = static_cast<RE::FormID>(std::stoul(idText, nullptr, 16));
+            } catch (...) {
+                return nullptr;
+            }
+            auto* data = RE::TESDataHandler::GetSingleton();
+            return data ? data->LookupForm<RE::TESFaction>(localId, plugin) : nullptr;
+        }
+
+        // Quest types whose packages mean "the story needs this NPC right now". Misc and None
+        // quests are left alone: follower frameworks, SkyrimNet and schedule mods run there.
+        bool IsStoryQuest(const RE::TESQuest* a_quest)
+        {
+            using T = RE::QUEST_DATA::Type;
+            switch (a_quest->GetType()) {
+            case T::kNone:
+            case T::kMiscellaneous:
+                return false;
+            default:
+                return true;
+            }
+        }
+
+        // "QuestEditorID" or "Plugin.esp|0x123456" -> quest, or nullptr.
+        RE::TESQuest* ResolveQuest(const std::string& a_ref)
+        {
+            const auto bar = a_ref.find('|');
+            if (bar == std::string::npos) {
+                return RE::TESForm::LookupByEditorID<RE::TESQuest>(a_ref);
+            }
+            RE::FormID localId = 0;
+            try {
+                localId = static_cast<RE::FormID>(std::stoul(a_ref.substr(bar + 1), nullptr, 16));
+            } catch (...) {
+                return nullptr;
+            }
+            auto* data = RE::TESDataHandler::GetSingleton();
+            return data ? data->LookupForm<RE::TESQuest>(localId, a_ref.substr(0, bar)) : nullptr;
+        }
+
+        // Why an actor is busy with a quest, or nullptr.
+        const char* QuestBusy(RE::Actor* a_actor, const std::vector<RE::TESQuest*>& a_skipped)
+        {
+            const auto* scene = a_actor->GetCurrentScene();
+            const auto* package = a_actor->GetCurrentPackage();
+            const RE::TESQuest* sceneQuest = scene ? scene->parentQuest : nullptr;
+            const RE::TESQuest* packageQuest = package ? package->ownerQuest : nullptr;
+            for (const auto* q : a_skipped) {
+                if (q && (q == sceneQuest || q == packageQuest)) {
+                    return "in a skipped quest";
+                }
+            }
+            if (scene) {
+                logger::debug("{} is in a scene of quest {}", a_actor->GetDisplayFullName(), sceneQuest ? sceneQuest->GetFormEditorID() : "?");
+                return "in a quest scene";
+            }
+            if (packageQuest && IsStoryQuest(packageQuest)) {
+                logger::debug("{} runs package {:08X} of quest {} ({:08X})", a_actor->GetDisplayFullName(), package->GetFormID(),
+                    packageQuest->GetFormEditorID(), packageQuest->GetFormID());
+                return "busy with a quest";
+            }
+            return nullptr;
+        }
+
+        bool InExcludedFaction(RE::Actor* a_actor, const std::vector<RE::TESFaction*>& a_factions)
+        {
+            for (auto* f : a_factions) {
+                if (f && a_actor->IsInFaction(f)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void Exclude(ScanReport& a_report, const char* a_reason, RE::Actor* a_actor = nullptr)
+        {
+            ++a_report.excluded[a_reason];
+            if (a_actor && spdlog::should_log(spdlog::level::trace)) {
+                const char* name = a_actor->GetDisplayFullName();
+                logger::trace("Scan: {} left out ({})", name && *name ? name : "?", a_reason);
+            }
+        }
+    }
+
+    json ScanReport::ToJson() const
+    {
+        json out;
+        out["scanned"] = scanned;
+        out["playerInScene"] = playerInScene;
+        out["childNearby"] = childNearby;
+        out["combatNearby"] = combatNearby;
+        out["excluded"] = excluded;
+        json list = json::array();
+        for (const auto& c : eligible) {
+            const char* name = c.actor ? c.actor->GetDisplayFullName() : "";
+            list.push_back({
+                { "name", name ? name : "" },
+                { "formId", fmt::format("{:08X}", c.id) },
+                { "arousal", std::round(c.arousal) },
+                { "threshold", c.threshold },
+                { "gender", static_cast<std::int32_t>(c.gender) },
+                { "player", c.isPlayer },
+                { "follower", c.isFollower },
+                { "creature", c.isCreature },
+            });
+        }
+        out["eligible"] = std::move(list);
+        return out;
+    }
+
+    std::int32_t Scanner::RelationshipRank(RE::Actor* a_a, RE::Actor* a_b)
+    {
+        auto* npcA = a_a ? a_a->GetActorBase() : nullptr;
+        auto* npcB = a_b ? a_b->GetActorBase() : nullptr;
+        if (!npcA || !npcB) {
+            return 0;
+        }
+        const auto* rel = RE::BGSRelationship::GetRelationship(npcA, npcB);
+        if (!rel) {
+            return 0;
+        }
+        // RELATIONSHIP_LEVEL runs kLover (0) .. kArchnemesis (8); Papyrus ranks run 4 .. -4.
+        const auto level = static_cast<std::int32_t>(rel->level.get());
+        return 4 - level;
+    }
+
+    std::int32_t Scanner::CountBystanders(const RE::NiPoint3& a_center, float a_radius, const std::vector<RE::Actor*>& a_ignore)
+    {
+        std::int32_t count = 0;
+        auto* lists = RE::ProcessLists::GetSingleton();
+        if (!lists) {
+            return 0;
+        }
+        auto consider = [&](RE::Actor* a) {
+            if (!a || a->IsDead() || !a->Is3DLoaded() || a->IsDisabled()) {
+                return;
+            }
+            if (std::find(a_ignore.begin(), a_ignore.end(), a) != a_ignore.end()) {
+                return;
+            }
+            if (!a->HasKeywordString("ActorTypeNPC"sv)) {
+                return;
+            }
+            if (a->GetPosition().GetDistance(a_center) <= a_radius) {
+                ++count;
+            }
+        };
+        for (auto& handle : lists->highActorHandles) {
+            consider(handle.get().get());
+        }
+        consider(RE::PlayerCharacter::GetSingleton());
+        return count;
+    }
+
+    bool Scanner::LocationBlocked(RE::Actor* a_actor)
+    {
+        const auto& l = Settings::Get().location;
+        if (!l.skipCities && !l.skipInns && !l.skipCastles) {
+            return false;
+        }
+        auto* loc = a_actor ? a_actor->GetCurrentLocation() : nullptr;
+        // Walk up the location tree: an inn inside a city counts for both.
+        for (int depth = 0; loc && depth < 8; ++depth, loc = loc->parentLoc) {
+            if (l.skipCities && (loc->HasKeywordString("LocTypeCity"sv) || loc->HasKeywordString("LocTypeTown"sv))) {
+                return true;
+            }
+            if (l.skipInns && loc->HasKeywordString("LocTypeInn"sv)) {
+                return true;
+            }
+            if (l.skipCastles && loc->HasKeywordString("LocTypeCastle"sv)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    RE::Actor* Scanner::FindChild(const RE::NiPoint3& a_center, float a_radius)
+    {
+        auto* lists = RE::ProcessLists::GetSingleton();
+        if (!lists) {
+            return nullptr;
+        }
+        for (auto& handle : lists->highActorHandles) {
+            auto ptr = handle.get();
+            auto* a = ptr.get();
+            if (a && a->IsChild() && !a->IsDead() && a->Is3DLoaded() && !a->IsDisabled() &&
+                a->GetPosition().GetDistance(a_center) <= a_radius) {
+                return a;
+            }
+        }
+        return nullptr;
+    }
+
+    ScanReport Scanner::Scan(const std::function<bool(RE::FormID)>& a_isReserved)
+    {
+        ScanReport report;
+        const auto& s = Settings::Get();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* lists = RE::ProcessLists::GetSingleton();
+        if (!player || !lists) {
+            return report;
+        }
+
+        report.playerInScene = SexLab::InAnyScene(player);
+        if (s.location.pauseNearChildren) {
+            if (auto* child = FindChild(player->GetPosition(), s.location.scanRadius)) {
+                const char* name = child->GetDisplayFullName();
+                report.childNearby = (name && *name) ? name : "a child";
+            }
+        }
+        const auto playerPos = player->GetPosition();
+        // Only real fighting pauses SNCasual: the player or anyone near them in combat. Sneaking
+        // (the player stalking a busy pair) never does.
+        if (s.general.pauseInCombat) {
+            if (player->IsInCombat()) {
+                report.combatNearby = "you";
+            } else {
+                for (auto& handle : lists->highActorHandles) {
+                    auto ptr = handle.get();
+                    auto* a = ptr.get();
+                    if (a && !a->IsDead() && a->Is3DLoaded() && a->IsInCombat() && a->GetPosition().GetDistance(playerPos) <= s.location.scanRadius) {
+                        const char* name = a->GetDisplayFullName();
+                        report.combatNearby = (name && *name) ? name : "someone";
+                        break;
+                    }
+                }
+            }
+        }
+
+        std::vector<RE::TESFaction*> excludedFactions;
+        for (const auto& ref : s.filters.excludedFactions) {
+            if (auto* f = ResolveFaction(ref)) {
+                excludedFactions.push_back(f);
+            }
+        }
+
+        RE::TESFaction* bardFaction = nullptr;  // BardSingerFaction
+        if (auto* data = RE::TESDataHandler::GetSingleton()) {
+            bardFaction = data->LookupForm<RE::TESFaction>(0x0CF8F9, "Skyrim.esm"sv);
+        }
+        std::vector<RE::TESQuest*> skippedQuests;
+        for (const auto& ref : s.participants.skippedQuests) {
+            if (auto* q = ResolveQuest(ref)) {
+                skippedQuests.push_back(q);
+            }
+        }
+
+        auto consider = [&](RE::Actor* a) {
+            if (!a) {
+                return;
+            }
+            ++report.scanned;
+            const bool isPlayer = a->IsPlayerRef();
+
+            // Adults only: children are never eligible, with no setting to change it.
+            if (a->IsChild()) {
+                Exclude(report, "child", a);
+                return;
+            }
+            if (a->IsDead() || a->IsDisabled() || !a->Is3DLoaded()) {
+                Exclude(report, "not loaded or dead", a);
+                return;
+            }
+            if (!isPlayer && a->GetPosition().GetDistance(playerPos) > s.location.scanRadius) {
+                Exclude(report, "out of range", a);
+                return;
+            }
+            if (isPlayer && !s.participants.allowPlayer) {
+                Exclude(report, "player not allowed", a);
+                return;
+            }
+            if (a_isReserved(a->GetFormID())) {
+                Exclude(report, "already in an SNCasual scene or cooling down", a);
+                return;
+            }
+            if (SexLab::IsAnimating(a)) {
+                Exclude(report, "in a SexLab scene", a);
+                return;
+            }
+            if (SexLab::InOStim(a)) {
+                Exclude(report, "in an OStim scene", a);
+                return;
+            }
+            if (a->IsInCombat()) {
+                Exclude(report, "in combat", a);
+                return;
+            }
+            if (InDialogue(a)) {
+                Exclude(report, "in dialogue", a);
+                return;
+            }
+            if (auto* state = a->AsActorState()) {
+                if (state->IsWeaponDrawn()) {
+                    Exclude(report, "weapon drawn", a);
+                    return;
+                }
+                if (state->IsSwimming()) {
+                    Exclude(report, "swimming", a);
+                    return;
+                }
+                const auto sit = state->GetSitSleepState();
+                if (sit == RE::SIT_SLEEP_STATE::kIsSleeping || sit == RE::SIT_SLEEP_STATE::kWaitingForSleepAnim) {
+                    Exclude(report, "sleeping", a);
+                    return;
+                }
+            }
+            if (a->IsOnMount()) {
+                Exclude(report, "mounted", a);
+                return;
+            }
+            if (!isPlayer && s.participants.skipQuestBusy) {
+                if (const char* why = QuestBusy(a, skippedQuests)) {
+                    Exclude(report, why, a);
+                    return;
+                }
+                if (SkyrimNet::IsBusy(a)) {
+                    Exclude(report, "busy with a SkyrimNet action", a);
+                    return;
+                }
+            }
+            // Inn and court bards: SkyrimNet's songs play as an animation, not a scene, so the
+            // quest check cannot see a performance. Bards on duty sit encounters out.
+            if (!isPlayer && s.participants.skipBards && bardFaction && a->IsInFaction(bardFaction)) {
+                Exclude(report, "bard", a);
+                return;
+            }
+
+            const bool creature = SexLab::IsCreature(a);
+            if (creature && !s.filters.creaturesAllowed) {
+                Exclude(report, "creature", a);
+                return;
+            }
+            if (!isPlayer && s.filters.excludeEssential && a->IsEssential()) {
+                Exclude(report, "essential", a);
+                return;
+            }
+            auto* race = a->GetRace();
+            if (RaceExcluded(race, s.filters.excludedRaces)) {
+                Exclude(report, "excluded race", a);
+                return;
+            }
+            if (!s.participants.includeElders && race && EditorIdContains(race->GetFormEditorID(), "Elder"sv)) {
+                Exclude(report, "elder", a);
+                return;
+            }
+            if (Rules::IsExcluded(a)) {
+                Exclude(report, "excluded by another mod", a);
+                return;
+            }
+            if (!Rules::BlacklistedAt(a).empty()) {
+                Exclude(report, "blacklisted location", a);
+                return;
+            }
+            if (InExcludedFaction(a, excludedFactions)) {
+                Exclude(report, "excluded faction", a);
+                return;
+            }
+
+            const bool follower = !isPlayer && a->IsPlayerTeammate();
+            if (!isPlayer) {
+                if (follower && !s.participants.allowFollowers) {
+                    Exclude(report, "follower not allowed", a);
+                    return;
+                }
+                if (!follower && s.participants.followersOnly) {
+                    Exclude(report, "not a follower", a);
+                    return;
+                }
+                if (!s.participants.allowEnemies && a->IsHostileToActor(player)) {
+                    Exclude(report, "hostile", a);
+                    return;
+                }
+            }
+
+            Candidate c;
+            c.actor = a;
+            c.id = a->GetFormID();
+            c.isPlayer = isPlayer;
+            c.isCreature = creature;
+            c.isFollower = follower;
+            c.gender = SexLab::GetGender(a);
+            c.arousal = Arousal::Get(a);
+            c.threshold = isPlayer ? s.arousal.minPlayerArousal :
+                          creature ? s.filters.creatureArousal :
+                                     s.arousal.minNpcArousal;
+            c.position = a->GetPosition();
+            c.sexuality = (isPlayer || creature) ? 50 : Rules::Sexuality(c.id);
+            report.eligible.push_back(c);
+        };
+
+        for (auto& handle : lists->highActorHandles) {
+            auto ptr = handle.get();
+            consider(ptr.get());
+        }
+        if (!report.playerInScene) {
+            consider(player);
+        }
+        return report;
+    }
+}

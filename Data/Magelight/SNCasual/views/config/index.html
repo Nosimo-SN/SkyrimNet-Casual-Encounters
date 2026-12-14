@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SkyrimNet Casual Encounters</title>
+<style>
+  :root {
+    --bg: rgba(14, 12, 10, 0.94);
+    --panel: #1b1814;
+    --panel-2: #24201a;
+    --line: #3a332a;
+    --text: #e9e2d4;
+    --muted: #a39a89;
+    --accent: #c9a45c;
+    --accent-2: #8f7440;
+    --bad: #d0705a;
+    --good: #84b07a;
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--text);
+    font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  #shade { position: fixed; inset: 0; background: rgba(0,0,0,0.55); }
+  /* Popup placement: the settings dialog steps aside and a sample card is dragged where the real popup will show. */
+  body.placing #shade, body.placing #app { display: none; }
+  #placer { display: none; position: fixed; inset: 0; cursor: default; }
+  body.placing #placer { display: block; }
+  #placer .card { position: absolute; transform: translateX(-50%); width: 300px; box-sizing: border-box;
+    padding: 9px 14px 10px; text-align: center; cursor: move; user-select: none;
+    background: rgba(20, 17, 13, 0.92); border: 1px solid var(--accent); border-top: 3px solid var(--accent);
+    border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+  #placer .card .t { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  #placer .card .b { font-size: 15px; margin-top: 2px; }
+  #placer .bar { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); display: flex; gap: 10px;
+    align-items: center; padding: 10px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  #app { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(1100px, 92vw); height: min(760px, 88vh); background: var(--bg);
+    border: 1px solid var(--line); border-radius: var(--radius); display: grid;
+    grid-template-columns: 210px 1fr; grid-template-rows: 56px 1fr 60px; overflow: hidden; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; gap: 12px; padding: 0 20px;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  header .version { color: var(--muted); font-size: 13px; }
+  header .status { margin-left: auto; display: flex; gap: 8px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+  .chip.ok { color: var(--good); border-color: #3e5a39; }
+  .chip.bad { color: var(--bad); border-color: #6a3a30; }
+  nav { background: var(--panel); border-right: 1px solid var(--line); padding: 10px 0; overflow-y: auto; }
+  nav button { display: block; width: 100%; text-align: left; padding: 10px 20px; background: none; border: 0;
+    border-left: 3px solid transparent; color: var(--muted); font: inherit; cursor: pointer; }
+  nav button[aria-selected="true"] { color: var(--text); border-left-color: var(--accent); background: var(--panel-2); }
+  nav button:hover, nav button:focus-visible { color: var(--text); outline: none; background: var(--panel-2); }
+  main { overflow-y: auto; padding: 18px 26px; }
+  main h2 { margin: 0 0 4px; font-size: 17px; }
+  main .lead { color: var(--muted); margin: 0 0 16px; }
+  .banner { padding: 10px 14px; border: 1px solid var(--accent-2); background: #2a2417; border-radius: var(--radius); margin-bottom: 14px; color: var(--text); }
+  .row { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid #2a251e; }
+  .row.disabled { opacity: .45; }
+  .row label.name { font-weight: 500; }
+  .row .help { color: var(--muted); font-size: 13px; }
+  .control { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .value { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); }
+  select, input[type=text], textarea { background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 6px 8px; font: inherit; width: 100%; }
+  textarea { min-height: 96px; resize: vertical; font-family: Consolas, monospace; font-size: 13px; }
+textarea.text { min-height: 72px; width: 100%; font-family: inherit; font-size: 13px; }
+  .toggle { position: relative; width: 46px; height: 24px; flex: none; }
+  .toggle input { opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; position: absolute; z-index: 1; }
+  .toggle span { position: absolute; inset: 0; background: #3b342b; border-radius: 12px; transition: background .15s; }
+  .toggle span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: left .15s; }
+  .toggle input:checked + span { background: var(--accent-2); }
+  .toggle input:checked + span::after { left: 25px; }
+  .toggle input:focus-visible + span { outline: 2px solid var(--accent); }
+  button.btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 7px 14px; font: inherit; cursor: pointer; }
+  button.btn:hover, button.btn:focus-visible { border-color: var(--accent); outline: none; }
+  button.btn.primary { background: var(--accent-2); border-color: var(--accent); }
+  button.btn:disabled { opacity: .45; cursor: default; }
+  .keybox { min-width: 120px; text-align: center; }
+  .keybox.capturing { border-color: var(--accent); color: var(--accent); }
+  footer { grid-column: 1 / 3; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: var(--panel); border-top: 1px solid var(--line); }
+  footer .msg { color: var(--muted); margin-right: auto; }
+  footer .msg.bad { color: var(--bad); }
+  footer .msg.good { color: var(--good); }
+  .profiles { display: grid; gap: 8px; margin-top: 8px; }
+  .profile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+  .profile .pname { margin-right: auto; }
+  table.debug { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  table.debug th, table.debug td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #2a251e; }
+  table.debug th { color: var(--muted); font-weight: 500; }
+  html[data-ml-input="gamepad"] [data-ml-focused] { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="shade"></div>
+<div id="placer" aria-label="Place the scene popup">
+  <div class="card" id="placecard"><div class="t">Scene started</div><div class="b">Rina and Saga</div></div>
+  <div class="bar"><span class="help">Drag the card where scene popups should appear. Enter keeps it, Escape cancels.</span>
+    <button class="btn" id="placeKeep">Keep here</button><button class="btn" id="placeCancel">Cancel</button></div>
+</div>
+<div id="app" role="dialog" aria-label="SkyrimNet Casual Encounters settings">
+  <header>
+    <h1>SkyrimNet Casual Encounters</h1>
+    <span class="version" id="version"></span>
+    <div class="status" id="status"></div>
+  </header>
+  <nav role="tablist" id="tabs" aria-orientation="vertical"></nav>
+  <main id="content" tabindex="-1"></main>
+  <footer>
+    <span class="msg" id="msg">Loading settings...</span>
+    <button class="btn" id="revert" data-ml-sound="click">Revert</button>
+    <button class="btn primary" id="save" data-ml-sound="click">Save</button>
+    <button class="btn" id="close" data-ml-sound="click">Close</button>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- host bridge
+const ml = window.magelight || {
+  // Lets the page open in a normal browser for layout work.
+  send(channel, payload) { console.log("send", channel, payload); },
+  on() { return () => {}; },
+  sound() {}
+};
+const parse = (t) => typeof t === "string" ? JSON.parse(t) : t;
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+// ---------------------------------------------------------------- key names
+// KeyboardEvent.code -> DirectInput scan code (what the game and SNCasual.dll use).
+const DIK = {
+  Escape: 0x01, Digit1: 0x02, Digit2: 0x03, Digit3: 0x04, Digit4: 0x05, Digit5: 0x06, Digit6: 0x07,
+  Digit7: 0x08, Digit8: 0x09, Digit9: 0x0A, Digit0: 0x0B, Minus: 0x0C, Equal: 0x0D, Backspace: 0x0E,
+  Tab: 0x0F, KeyQ: 0x10, KeyW: 0x11, KeyE: 0x12, KeyR: 0x13, KeyT: 0x14, KeyY: 0x15, KeyU: 0x16,
+  KeyI: 0x17, KeyO: 0x18, KeyP: 0x19, BracketLeft: 0x1A, BracketRight: 0x1B, Enter: 0x1C,
+  ControlLeft: 0x1D, KeyA: 0x1E, KeyS: 0x1F, KeyD: 0x20, KeyF: 0x21, KeyG: 0x22, KeyH: 0x23,
+  KeyJ: 0x24, KeyK: 0x25, KeyL: 0x26, Semicolon: 0x27, Quote: 0x28, Backquote: 0x29, ShiftLeft: 0x2A,
+  Backslash: 0x2B, KeyZ: 0x2C, KeyX: 0x2D, KeyC: 0x2E, KeyV: 0x2F, KeyB: 0x30, KeyN: 0x31, KeyM: 0x32,
+  Comma: 0x33, Period: 0x34, Slash: 0x35, ShiftRight: 0x36, NumpadMultiply: 0x37, AltLeft: 0x38,
+  Space: 0x39, CapsLock: 0x3A, F1: 0x3B, F2: 0x3C, F3: 0x3D, F4: 0x3E, F5: 0x3F, F6: 0x40, F7: 0x41,
+  F8: 0x42, F9: 0x43, F10: 0x44, NumLock: 0x45, ScrollLock: 0x46, Numpad7: 0x47, Numpad8: 0x48,
+  Numpad9: 0x49, NumpadSubtract: 0x4A, Numpad4: 0x4B, Numpad5: 0x4C, Numpad6: 0x4D, NumpadAdd: 0x4E,
+  Numpad1: 0x4F, Numpad2: 0x50, Numpad3: 0x51, Numpad0: 0x52, NumpadDecimal: 0x53, F11: 0x57,
+  F12: 0x58, NumpadEnter: 0x9C, ControlRight: 0x9D, NumpadDivide: 0xB5, AltRight: 0xB8, Home: 0xC7,
+  ArrowUp: 0xC8, PageUp: 0xC9, ArrowLeft: 0xCB, ArrowRight: 0xCD, End: 0xCF, ArrowDown: 0xD0,
+  PageDown: 0xD1, Insert: 0xD2, Delete: 0xD3
+};
+const DIK_NAME = Object.fromEntries(Object.entries(DIK).map(([k, v]) => [v, k.replace(/^Key|^Digit/, "")]));
+// Keys the game or Magelight already own; refused so the player is not surprised.
+const RESERVED = new Set([0x01, 0x0F, 0x1C, 0xC9, 0x3F, 0x43, 0x58]); // Esc, Tab, Enter, PageUp, F5, F9, F12
+
+// ---------------------------------------------------------------- schema
+const MODES = [["1", "AI-driven: SkyrimNet decides (default)"], ["0", "Classic: SNCasual starts scenes"]];
+const SOURCES = [["0", "Auto: arousal mod if found"], ["1", "Built-in"], ["2", "Arousal mod only"]];
+const NOTIFY = [["0", "Off"], ["1", "Errors only"], ["2", "Everything"]];
+
+const LOGLEVELS = [["0", "Trace"], ["1", "Debug"], ["2", "Info"], ["3", "Warnings"], ["4", "Errors"], ["6", "Off"]];
+
+const TABS = [
+  { id: "general", title: "General", lead: "Turn the mod on or off, pick how encounters start, and set optional hotkeys. Settings are saved with your game.", fields: [
+    { key: "general.enabled", label: "Mod enabled", type: "toggle" },
+    { key: "general.mode", label: "Mode", type: "select", options: MODES, help: "AI-driven (the default): one NPC walks over and speaks to the other, and SkyrimNet SexLab decides whether a scene starts. It needs SkyrimNet; without it (or with one too old) SNCasual runs Classic. Classic: SNCasual starts the scene itself (SexLab or OStim, see Scene framework) and tells SkyrimNet. Solo scenes always run Classic." },
+    { key: "general.framework", label: "Scene framework", type: "select", options: [[0, "SexLab"], [1, "OStim"], [2, "Auto: OStim when loaded"]], requires: "ostimFound", requiresText: "OStim not loaded: SexLab is used", help: "Which framework Classic mode starts scenes in. Groups with a creature always use SexLab, and if OStim cannot start a scene SNCasual tries SexLab instead. AI-driven mode starts no scenes itself; scenes from either framework count." },
+    { key: "general.arousalSource", label: "Arousal source", type: "select", options: SOURCES, help: "Reads SexLab Aroused or OSL Aroused when installed." },
+    { key: "general.pollingInterval", label: "Polling interval", type: "range", min: 5, max: 300, step: 5, unit: "s", help: "How often nearby actors are checked." },
+    { key: "general.cooldownMinutes", label: "Cooldown after a scene", type: "range", min: 0, max: 600, step: 5, unit: " game min" },
+    { key: "general.maxActiveScenes", label: "Max scenes at once", type: "range", min: 1, max: 10, step: 1, help: "SNCasual pair and group scenes running at the same time. AI-driven approaches and a consent box waiting for your answer count too. New ones wait until one ends. Solo scenes have their own cap below." },
+    { key: "general.maxSoloScenes", label: "Max solo scenes at once", type: "range", min: 0, max: 10, step: 1, help: "SNCasual solo scenes (driven crazy, desperation) at the same time, counted apart from pairs. 0 = no solo scenes." },
+    { key: "general.arrivalDelaySeconds", label: "Settle-in delay", type: "range", min: 0, max: 300, step: 5, unit: " s", help: "After you enter a new place (an interior, or a town or other location outside), nothing starts for this many seconds, so you don't leave a trail of encounters behind you while travelling. 0 = off." },
+    { key: "general.pauseInCombat", label: "Pause during combat", type: "toggle", help: "While you or anyone near you is fighting, SNCasual starts nothing. Scenes already running carry on. Sneaking never pauses it, so you can still creep up on a busy pair." },
+    { key: "general.timeWindowEnabled", label: "Only at certain hours", type: "toggle", help: "Start encounters only between the two game hours below. Scenes already running carry on." },
+    { key: "general.timeWindowStart", label: "From", type: "range", min: 0, max: 24, step: 0.5, clock: true, disabledIf: d => !d.general?.timeWindowEnabled, disabledText: "Only at certain hours is off" },
+    { key: "general.timeWindowEnd", label: "Until", type: "range", min: 0, max: 24, step: 0.5, clock: true, disabledIf: d => !d.general?.timeWindowEnabled, disabledText: "Only at certain hours is off", help: "A window that ends before it starts runs past midnight (20:00 until 06:00 is the night)." },
+    { key: "general.sceneStartDelay", label: "Delay between scenes (seconds)", type: "range", min: 0, max: 600, step: 5, help: "After SNCasual starts a scene, it waits this long before starting another, so scenes do not all begin at once. 0 = no delay." },
+    { key: "general.sceneTimeoutMinutes", label: "Stop counting a scene after (minutes)", type: "range", min: 1, max: 60, step: 1, help: "Safety net: a scene still running after this no longer counts toward Max scenes at once, so a stuck SexLab scene cannot block new ones. The scene itself is not stopped." },
+    { key: "general.hotkeyOpenSettings", label: "Open settings hotkey", type: "key", help: "Optional. This page is always in Magelight's mod list (PageUp)." },
+    { key: "general.hotkeyToggleMod", label: "Toggle mod hotkey", type: "key", help: "Optional. Turns the mod on or off." }
+  ]},
+  { id: "arousal", title: "Arousal", lead: "Who is eager enough, and how often they act on it.", fields: [
+    { key: "arousal.minNpcArousal", label: "Minimum NPC arousal", type: "range", min: 0, max: 100, step: 1 },
+    { key: "arousal.minPlayerArousal", label: "Minimum player arousal", type: "range", min: 0, max: 100, step: 1 },
+    { key: "arousal.baseChance", label: "Chance per poll", type: "range", min: 0, max: 100, step: 1, unit: "%", help: "Each eligible, aroused actor rolls this every poll." },
+    { key: "arousal.drivenCrazy", label: "Driven crazy", type: "toggle", help: "While you are in a scene, aroused NPCs nearby may go solo." },
+    { key: "arousal.drivenCrazyChance", label: "Driven crazy chance", type: "range", min: 0, max: 100, step: 1, unit: "%" },
+    { key: "arousal.soloCheckInterval", label: "Solo check interval", type: "range", min: 10, max: 600, step: 5, unit: "s", help: "How often SNCasual checks for solo scenes, in both modes." },
+    { key: "arousal.desperationMultiplier", label: "Classic: desperation multiplier", type: "range", min: 0, max: 10, step: 0.1, help: "Classic mode: added to an aroused, unpaired NPC's desperation at each solo check. AI-driven mode builds desperation from rejections instead (AI tab)." },
+    { key: "arousal.desperationMax", label: "Classic: desperation max", type: "range", min: 1, max: 51, step: 1, help: "Classic mode: desperation needed to go solo. 51 means never, except when driven crazy." },
+    { key: "arousal.gainPerGameHour", label: "Built-in: gain per game hour", type: "range", min: 0, max: 50, step: 0.5 },
+    { key: "arousal.witnessBoost", label: "Built-in: boost from watching", type: "range", min: 0, max: 100, step: 1 },
+    { key: "arousal.afterScene", label: "Built-in: arousal after a scene", type: "range", min: 0, max: 100, step: 1 }
+  ]},
+  { id: "participants", title: "Participants", lead: "Who may take part. Only adults are ever chosen.", fields: [
+    { key: "participants.maxParticipants", label: "Max participants", type: "range", min: 2, max: 5, step: 1, help: "Largest group SNCasual puts together. AI-driven mode stops at 3, the most SkyrimNet SexLab's actions take." },
+    { key: "participants.groupChance", label: "Group chance", type: "range", min: 0, max: 100, step: 1, unit: "%", disabledIf: d => (d.participants?.maxParticipants ?? 2) <= 2, disabledText: "Max participants is 2", help: "Chance a pairing grows into a group when more willing partners are available. Rolled for each extra member, up to Max participants." },
+    { key: "participants.allowPlayer", label: "Allow player", type: "toggle" },
+    { key: "participants.askPlayerFirst", label: "Ask me first (Classic)", type: "toggle", disabledIf: d => !d.participants?.allowPlayer, disabledText: "needs Allow player", help: "Classic mode shows a Yes/No box before any scene that includes you, and the game pauses until you answer. No: those NPCs rest as after a refusal. AI-driven mode leaves this to SkyrimNet SexLab (its own option to ask before a scene starts)." },
+    { key: "participants.allowFollowers", label: "Allow followers", type: "toggle" },
+    { key: "participants.followersPlayerOnly", label: "Followers only pair with the player", type: "toggle", disabledIf: d => !d.participants?.allowPlayer, disabledText: "needs Allow player", help: "For jealous followers: a follower is only paired with you (a trio of you and two followers is fine), never with other NPCs. In AI-driven mode they approach only you. Solo scenes for followers still happen." },
+    { key: "participants.allowEnemies", label: "Allow enemies", type: "toggle" },
+    { key: "participants.followersOnly", label: "Only followers take part", type: "toggle" },
+    { key: "participants.includeElders", label: "Include elder NPCs", type: "toggle" },
+    { key: "participants.minRelationshipRank", label: "Minimum relationship rank", type: "range", min: -4, max: 4, step: 1, help: "-4 archnemesis, 0 acquaintance, 4 lover." },
+    { key: "participants.relationshipChanceBonus", label: "Relationship bonus per rank", type: "range", min: 0, max: 25, step: 1, unit: "%", help: "Added to the chance per poll for each rank above acquaintance (a lover gets +4x this). Partners are always picked by relationship first, then arousal." },
+    { key: "participants.requireLineOfSight", label: "Partners must see each other", type: "toggle", help: "Partners must be able to see each other. Fewer scenes, but pairs only form between people who notice each other." },
+    { key: "participants.skipQuestBusy", label: "Skip NPCs busy with quests", type: "toggle", help: "Leave out NPCs in a scripted scene, following a main, side, guild, Daedric, Civil War or DLC quest's instructions, or busy with a SkyrimNet action. Miscellaneous quests (followers, schedules) are not affected." },
+    { key: "participants.skipBards", label: "Skip bards", type: "toggle", help: "Inn and court bards never pair, so a performance is not interrupted. SkyrimNet's own songs play without a quest scene, so the quest check cannot tell when a bard is singing." },
+    { key: "participants.skippedQuests", label: "Always skip these quests", type: "list", help: "One per line: a quest editor ID (MS05) or Plugin.esp|0x123456. NPCs in their scenes or packages are left alone." }
+  ]},
+  { id: "relationships", title: "Relationships", lead: "Scenes can bring people closer. Ranks only ever go up, never down.", fields: [
+    { key: "relationships.playerGainEnabled", label: "Partners may like you more", type: "toggle", help: "After a scene with you, each partner rolls for +1 relationship rank. Uses SexLab Eager NPCs when installed (its messages and undo)." },
+    { key: "relationships.useSlen", label: "Use SexLab Eager NPCs when installed", type: "toggle", requires: "slenFound", requiresText: "not installed", help: "Off: scenes with you use SNCasual's own roll and message even with SLEN installed. NPC couples are unaffected." },
+    { key: "relationships.gainChance", label: "Gain chance", type: "range", min: 10, max: 100, step: 1, unit: "%", help: "Before falloff: the closer two people already are, the harder the next step (SLEN's formula)." },
+    { key: "relationships.showNotifications", label: "Show 'likes you more' messages", type: "toggle", help: "Without SLEN. SLEN shows its own." },
+    { key: "relationships.npcBondsEnabled", label: "NPC couples grow closer", type: "toggle", help: "After an NPC-only scene, each pair rolls for +1 bond, so pairs that clicked are likelier to pair again." },
+    { key: "relationships.npcBondMax", label: "Highest NPC bond", type: "range", min: 1, max: 4, step: 1, help: "1 friend, 2 confidant, 3 ally, 4 lover. Vanilla writes stop at 2." },
+    { key: "relationships.npcBondsWriteVanilla", label: "Write NPC bonds to the game", type: "toggle", help: "Off: bonds are SNCasual's own, kept in your save, and only steer matching. On: raises the pair's real relationship rank (unique NPCs only, up to confidant, never from a hostile rank)." },
+    { key: "relationships.uniqueOnly", label: "Named NPCs only", type: "toggle", help: "Skip generic and spawned NPCs (guards, bandits). Game ranks are always named-only, since generic NPCs share one record." }
+  ]},
+  { id: "filters", title: "Filters", lead: "Gender, race, faction, creature and children rules.", fields: [
+    { key: "filters.skipSameSex", label: "Skip same sex", type: "toggle" },
+    { key: "filters.noMultipleMales", label: "No multiple males", type: "toggle" },
+    { key: "filters.femalesOnly", label: "Females only", type: "toggle" },
+    { key: "filters.futaOnly", label: "Futa only", type: "toggle", help: "Futa = a female actor SexLab treats as male." },
+    { key: "filters.excludeEssential", label: "Exclude essential NPCs", type: "toggle" },
+    { key: "filters.excludedRaces", label: "Excluded races", type: "list", help: "Race editor IDs, one per line." },
+    { key: "filters.excludedFactions", label: "Excluded factions", type: "list", help: "One per line as Plugin.esp|0x123456 (the faction's id inside its plugin)." },
+    { key: "filters.respectMarriage", label: "Respect marriages", type: "toggle", help: "Married NPCs only pair with their spouse. Only vanilla marriages are detected (spouse relationships, and your own spouse from the vanilla wedding). Marriages added by mods, such as polygamy mods for the player, may not be. Your own choices are never limited." },
+    { key: "filters.respectOrientation", label: "Respect orientation", type: "toggle", help: "Uses SexLab's sexuality stat (straight, bisexual, gay; works with base SexLab and SexLab P+). NPCs SexLab has no history for count as straight. OStim has no orientation of its own, so SexLab's stat is used whichever framework starts the scene." },
+    { key: "filters.orientationExperiment", label: "Experiment when desperate", type: "toggle", disabledIf: d => !d.filters?.respectOrientation, disabledText: "needs Respect orientation", help: "Off: strict. On: a very desperate NPC may pair outside their orientation (AI-driven: one rejection short of going solo; Classic: halfway to going solo)." },
+    { key: "filters.locationBlacklist", label: "Location blacklist", type: "list", addCurrent: true, help: "Nothing starts in these places. One per line: a location type keyword (LocTypeTemple, LocTypeJail, LocTypeInn, LocTypeCastle for palaces and Jarls' keeps...), or a place added with the button (Plugin.esp|0x123456 ; name). Text after ; is only a label." },
+    { key: "filters.creaturesAllowed", label: "Creatures allowed", type: "toggle", help: "Also needs creature animations enabled in SexLab." },
+    { key: "filters.creatureArousal", label: "Creature arousal threshold", type: "range", min: 0, max: 100, step: 1 },
+    { key: "filters.noCreaturesWithMales", label: "No creatures with males", type: "toggle" },
+    { key: "location.pauseNearChildren", label: "No pairing around children", type: "toggle", help: "While any child is within the scan radius, SNCasual starts nothing: no pairs, no solos, no AI approaches. An approach still walking over is called off if a child comes near. Children are never participants, whatever this says." }
+  ]},
+  { id: "location", title: "Location", lead: "Where encounters may happen.", fields: [
+    { key: "location.scanRadius", label: "Scan radius", type: "range", min: 256, max: 8192, step: 64, unit: " units", help: "How far from you SNCasual looks for participants. About 70 units is a metre." },
+    { key: "location.preferBeds", label: "Prefer beds", type: "toggle", help: "NPC-only scenes look for a nearby bed." },
+    { key: "location.bedRadius", label: "Bed search radius", type: "range", min: 0, max: 4096, step: 50, unit: " units" },
+    { key: "location.limitBystanders", label: "Limit bystanders", type: "toggle" },
+    { key: "location.maxBystanders", label: "Max bystanders", type: "range", min: 0, max: 20, step: 1 },
+    { key: "location.skipCities", label: "Skip cities and towns", type: "toggle" },
+    { key: "location.skipInns", label: "Skip inns", type: "toggle" },
+    { key: "location.skipCastles", label: "Skip castles and palaces", type: "toggle", help: "Palaces and Jarls' keeps (Dragonsreach, the Blue Palace...). Off by default: a court can be a place of mischief as well as business. Temples and jails are on the Location blacklist (Filters tab)." },
+    { key: "location.calmBystanders", label: "Calm bystanders", type: "toggle", phase: 5 },
+    { key: "location.calmRadius", label: "Calm radius", type: "range", min: 0, max: 2048, step: 10, unit: " units", phase: 5 },
+    { key: "location.calmDuration", label: "Calm duration", type: "range", min: 0, max: 600, step: 10, unit: "s", phase: 5 }
+  ]},
+  { id: "ai", title: "AI (SkyrimNet)", lead: "What SNCasual tells SkyrimNet, and how AI-driven approaches work. Pick the mode on the General tab. In the texts, {initiator}, {partner} and {names} become the characters' names; in group texts {others} is the third member. A pair of NPCs walk toward each other; in a group of three the initiator and the third walk to the partner.", fields: [
+    { key: "ai.classicEvents", label: "Classic: tell SkyrimNet about each scene", type: "toggle", help: "Adds the text below to the pair's history, so they remember it; solo scenes use the solo texts. Nobody is made to speak; SkyrimNet SexLab narrates the scene itself." },
+    { key: "ai.classicText", label: "Classic: scene text", type: "text" },
+  { key: "ai.soloText", label: "Solo: scene text", type: "text", help: "When an NPC goes solo, only they learn this (context; nobody speaks). Sent while Tell SkyrimNet about each scene is on. Leave empty to send nothing." },
+  { key: "ai.soloRejectedText", label: "Solo after rejections: scene text", type: "text", help: "Used instead of the text above when the NPC was turned down before going solo (AI-driven). Leave empty to use the text above." },
+    { key: "ai.approachTimeout", label: "AI-driven: time to walk over", type: "range", min: 10, max: 180, step: 5, unit: " s", help: "If the initiator has not reached the partner by then, the approach is dropped." },
+    { key: "ai.arrivalDistance", label: "AI-driven: talking distance", type: "range", min: 100, max: 600, step: 25, unit: " units", help: "How close counts as arrived. About 70 units is a metre. Groups gather within one and a half times this." },
+    { key: "ai.awarenessText", label: "AI-driven: awareness text", type: "text", help: "On arrival, both learn this. Context only; nobody speaks because of it." },
+    { key: "ai.promptText", label: "AI-driven: prompt text", type: "text", help: "Then the initiator is made to speak to the partner with this as the cue. The AI decides whether they proposition, and SkyrimNet SexLab's action starts the scene." },
+    { key: "ai.nudgeSpeaks", label: "AI-driven: nudge as narration", type: "toggle", help: "Off (default): the nudge is a quiet event; both learn it and it colours what they say next, but nobody is made to speak. On: the initiator is made to speak with the nudge as the cue, at the next pause in the conversation (one AI call)." },
+    { key: "ai.nudgeText", label: "AI-driven: nudge text", type: "text", help: "Halfway through the wait, if they are talking but nothing has started, both learn this (or the initiator speaks to it, if Nudge as narration is on). Leave empty for no nudge." },
+    { key: "ai.groupAwarenessText", label: "AI-driven: group awareness text", type: "text", help: "As the awareness text, for a group of three." },
+    { key: "ai.groupPromptText", label: "AI-driven: group prompt text", type: "text", help: "As the prompt text, for a group of three. The initiator speaks to the partner; everyone in the group hears it. If the third member never arrives, the pair texts are used without them." },
+    { key: "ai.watchSeconds", label: "AI-driven: wait for a scene", type: "range", min: 15, max: 300, step: 5, unit: " s", help: "How long after the prompt SNCasual watches for a SexLab scene with both of them. Leave room for some back-and-forth: past this the approach counts as refused, unless they are still talking (then up to twice this) or SkyrimNet SexLab is already setting up their scene. The nudge goes out halfway." },
+    { key: "ai.retryHoldSeconds", label: "AI-driven: wait for quiet before asking again", type: "range", min: 10, max: 300, step: 5, unit: " s", help: "If the initiator never got a line in (other conversations held the floor), SNCasual waits until nobody has spoken for a few seconds and prompts once more. It gives up after this long; that ends as never got to speak, not a no." },
+    { key: "ai.declineCooldownMinutes", label: "AI-driven: rest after an approach fails", type: "range", min: 0, max: 720, step: 5, unit: " game min", help: "After a \"no\", the one who said no sits out this long (the initiator does not rest; see desperation). After other failures (did not arrive, combat), both rest." },
+    { key: "ai.desperationMax", label: "AI-driven: rejections before going solo", type: "range", min: 1, max: 10, step: 1, help: "Each \"no\" makes the initiator more desperate. At this many, they give up on partners and go solo. Any scene resets it." },
+    { key: "ai.chancePerLevel", label: "AI-driven: extra chance per rejection", type: "range", min: 0, max: 50, step: 1, unit: "%", help: "Added to a turned-down NPC's chance to try again with someone else. Desperate NPCs also go first." },
+    { key: "ai.desperateLessPicky", label: "AI-driven: desperate NPCs are less picky", type: "toggle", help: "One rejection short of going solo, they accept a partner one relationship rank lower." },
+    { key: "ai.pairBarHours", label: "AI-driven: keep a pair apart after a no", type: "range", min: 0, max: 48, step: 0.5, unit: " game h", help: "The two will not be paired with each other again for this long." },
+    { key: "ai.desperationDecayHours", label: "AI-driven: desperation fades", type: "range", min: 0.5, max: 24, step: 0.5, unit: " game h per level", help: "Desperation drops one level per this many game hours." },
+    { key: "ai.maxLlmCallsPerMinute", label: "AI-driven: prompts per minute", type: "range", min: 1, max: 30, step: 1, help: "Each approach makes one NPC speak (one AI call, plus SkyrimNet's usual replies). Approaches beyond this wait." }
+  ]},
+  { id: "effects", title: "Effects", lead: "Aroused idles and shaders are left to your arousal mod.", fields: [
+    { key: "effects.sexlabVoiceForSolo", label: "SexLab voice for desperation", type: "toggle", phase: 5 },
+    { key: "effects.notifications", label: "Notifications", type: "select", options: NOTIFY },
+    { key: "effects.sceneToasts", label: "Scene popup (who started a scene)", type: "toggle" },
+    { key: "effects.toastSeconds", label: "Popup duration (seconds)", type: "range", min: 2, max: 15, step: 1, help: "How long each scene popup stays on screen." }
+  ]},
+  { id: "debug", title: "Debug", lead: "Check what the mod sees right now.", custom: "debug", fields: [
+    { key: "debug.logLevel", label: "Log level", type: "select", options: LOGLEVELS, help: "Written to SKSE/SNCasual.log. Errors: only failures. Warnings: also things that went wrong but were handled. Info: one line per poll, every scene, approach and consent answer. Debug: also chance and group rolls, rule decisions and mod events. Trace: also why each nearby actor was left out." }
+  ]},
+  { id: "profiles", title: "Profiles", lead: "Save settings to carry them to other characters.", banner: "To have your own settings load automatically, save a profile named Default. It is applied to new games and to saves that have no SNCasual settings yet. Saves that already have SNCasual settings keep their own. Restore built-in defaults always loads SNCasual's original values, never the Default profile.", custom: "profiles", fields: [] }
+];
+
+// ---------------------------------------------------------------- state
+let saved = null;     // settings as the DLL has them
+let draft = null;     // settings being edited
+let defaults = null;
+let meta = {};
+let tab = "general";
+let capture = null;   // key field being captured
+let lastDebug = null;
+
+const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+const setPath = (obj, path, value) => {
+  const keys = path.split("."); const last = keys.pop();
+  keys.reduce((o, k) => o[k], obj)[last] = value;
+};
+const dirty = () => saved && draft && JSON.stringify(saved) !== JSON.stringify(draft);
+
+function setMsg(text, kind) {
+  const el = document.getElementById("msg");
+  el.textContent = text || "";
+  el.className = "msg" + (kind ? " " + kind : "");
+}
+
+function refreshFooter() {
+  for (let i = dependents.length - 1; i >= 0; i--) {
+    if (dependents[i].row.isConnected) dependents[i].update(); else dependents.splice(i, 1);
+  }
+  const d = dirty();
+  document.getElementById("save").disabled = !d;
+  document.getElementById("revert").disabled = !d;
+  if (d) setMsg("Unsaved changes");
+}
+
+// ---------------------------------------------------------------- rendering
+function renderHeader() {
+  document.getElementById("version").textContent = meta.version ? "v" + meta.version : "";
+  const chips = [
+    [meta.sexlabFound ? "SexLab found" : "SexLab not found", meta.sexlabFound ? "ok" : "bad"],
+    [meta.usingArousalMod ? "Arousal: mod" : "Arousal: built-in", meta.arousalModFound ? "ok" : ""],
+    [meta.skyrimnetFound ? "SkyrimNet found" : "SkyrimNet not found", meta.skyrimnetFound ? "ok" : "bad"]
+  ];
+  document.getElementById("status").innerHTML = "";
+  for (const [text, cls] of chips) {
+    const c = document.createElement("span"); c.className = "chip " + cls; c.textContent = text;
+    document.getElementById("status").appendChild(c);
+  }
+}
+
+function renderTabs() {
+  const nav = document.getElementById("tabs"); nav.innerHTML = "";
+  for (const t of TABS) {
+    const b = document.createElement("button");
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(t.id === tab));
+    b.tabIndex = t.id === tab ? 0 : -1;
+    b.textContent = t.title;
+    b.dataset.mlSound = "click";
+    b.addEventListener("click", () => { tab = t.id; renderTabs(); renderContent(); });
+    nav.appendChild(b);
+  }
+}
+
+function fmt(v, f) {
+  const n = Number(v);
+  if (f.clock) { const h = Math.floor(n) % 24; return String(h).padStart(2, "0") + ":" + (n % 1 ? "30" : "00"); }
+  const digits = f.step && f.step < 1 ? 1 : 0;
+  return n.toFixed(digits) + (f.unit || "");
+}
+
+const dependents = [];
+function fieldRow(f) {
+  const row = document.createElement("div");
+  const missing = !!f.requires && !meta[f.requires];
+  const off = !!f.disabledIf && f.disabledIf(draft);
+  const disabled = !!f.phase || missing || off;
+  row.className = "row" + (disabled ? " disabled" : "");
+  const left = document.createElement("div");
+  const name = document.createElement("label"); name.className = "name"; name.textContent = f.label + (f.phase ? "  (phase " + f.phase + ")" : "") + (missing ? "  (" + f.requiresText + ")" : "") + (off ? "  (" + f.disabledText + ")" : "");
+  if (f.disabledIf) {
+    // Greyed out while another setting makes it moot; re-checked on every change.
+    dependents.push({ row, update: () => {
+      const nowOff = f.disabledIf(draft) && !f.phase;
+      row.classList.toggle("disabled", nowOff || missing);
+      for (const el of row.querySelectorAll("input, select, textarea")) el.disabled = nowOff || missing;
+      name.textContent = f.label + (missing ? "  (" + f.requiresText + ")" : "") + (nowOff ? "  (" + f.disabledText + ")" : "");
+    } });
+  }
+  left.appendChild(name);
+  if (f.help) { const h = document.createElement("div"); h.className = "help"; h.textContent = f.help; left.appendChild(h); }
+  const ctl = document.createElement("div"); ctl.className = "control";
+  const value = getPath(draft, f.key);
+
+  if (f.type === "toggle") {
+    const wrap = document.createElement("label"); wrap.className = "toggle";
+    const input = document.createElement("input"); input.type = "checkbox"; input.checked = !!value; input.disabled = disabled;
+    input.setAttribute("aria-label", f.label);
+    input.addEventListener("change", () => { setPath(draft, f.key, input.checked); refreshFooter(); });
+    wrap.appendChild(input); wrap.appendChild(document.createElement("span")); ctl.appendChild(wrap);
+  } else if (f.type === "range") {
+    const input = document.createElement("input"); input.type = "range";
+    input.min = f.min; input.max = f.max; input.step = f.step; input.value = value; input.disabled = disabled;
+    input.setAttribute("aria-label", f.label);
+    const out = document.createElement("span"); out.className = "value"; out.textContent = fmt(value, f);
+    input.addEventListener("input", () => { setPath(draft, f.key, Number(input.value)); out.textContent = fmt(input.value, f); refreshFooter(); });
+    ctl.appendChild(input); ctl.appendChild(out);
+  } else if (f.type === "select") {
+    const sel = document.createElement("select"); sel.disabled = disabled; sel.setAttribute("aria-label", f.label);
+    for (const [v, text] of f.options) { const o = document.createElement("option"); o.value = v; o.textContent = text; sel.appendChild(o); }
+    sel.value = String(value);
+    sel.addEventListener("change", () => { setPath(draft, f.key, Number(sel.value)); refreshFooter(); });
+    ctl.appendChild(sel);
+  } else if (f.type === "list") {
+    const ta = document.createElement("textarea"); ta.value = (value || []).join("\n"); ta.disabled = disabled;
+    ta.setAttribute("aria-label", f.label);
+    ta.addEventListener("input", () => { setPath(draft, f.key, ta.value.split("\n").map(s => s.trim()).filter(Boolean)); refreshFooter(); });
+    if (f.addCurrent) {
+      // "Add current location": SNCasual.dll answers with the player's location (or cell) on sncasual_location_result.
+      const col = document.createElement("div"); col.style.cssText = "display:flex;flex-direction:column;gap:6px;width:100%";
+      const add = document.createElement("button"); add.className = "btn"; add.textContent = "Add current location"; add.disabled = disabled;
+      add.addEventListener("click", () => { pendingLocationKey = f.key; ml.send("sncasual_location", {}); });
+      col.appendChild(ta); col.appendChild(add); ctl.appendChild(col);
+    } else {
+      ctl.appendChild(ta);
+    }
+  } else if (f.type === "text") {
+    const ta = document.createElement("textarea"); ta.className = "text"; ta.value = value || ""; ta.disabled = disabled; ta.rows = 2;
+    ta.setAttribute("aria-label", f.label);
+    ta.addEventListener("input", () => { setPath(draft, f.key, ta.value.replace(/\s*\n\s*/g, " ")); refreshFooter(); });
+    ctl.appendChild(ta);
+  } else if (f.type === "key") {
+    const box = document.createElement("button"); box.className = "btn keybox";
+    box.textContent = value ? (DIK_NAME[value] || ("0x" + value.toString(16))) : "Unset";
+    box.addEventListener("click", () => startCapture(f, box));
+    const clear = document.createElement("button"); clear.className = "btn"; clear.textContent = "Clear";
+    clear.addEventListener("click", () => { setPath(draft, f.key, 0); stopCapture(); renderContent(); refreshFooter(); });
+    ctl.appendChild(box); ctl.appendChild(clear);
+  }
+  row.appendChild(left); row.appendChild(ctl);
+  return row;
+}
+
+function renderContent() {
+  const main = document.getElementById("content"); main.innerHTML = "";
+  if (!draft) { main.textContent = "Waiting for SNCasual.dll..."; return; }
+  const t = TABS.find(x => x.id === tab);
+  const h = document.createElement("h2"); h.textContent = t.title; main.appendChild(h);
+  const p = document.createElement("p"); p.className = "lead"; p.textContent = t.lead; main.appendChild(p);
+  if (t.banner) { const b = document.createElement("div"); b.className = "banner"; b.textContent = t.banner; main.appendChild(b); }
+  for (const f of t.fields) main.appendChild(fieldRow(f));
+
+  const tools = document.createElement("div"); tools.style.marginTop = "14px";
+  if (t.fields.length) {
+    const reset = document.createElement("button"); reset.className = "btn"; reset.textContent = "Reset this tab to defaults";
+    reset.addEventListener("click", () => {
+      for (const f of t.fields) setPath(draft, f.key, clone(getPath(defaults, f.key)));
+      renderContent(); refreshFooter();
+    });
+    tools.appendChild(reset);
+  }
+  main.appendChild(tools);
+  if (t.id === "effects") {
+    const place = document.createElement("button"); place.className = "btn"; place.textContent = "Place popup on screen";
+    place.title = "Drag a sample popup to where scene popups should appear";
+    place.addEventListener("click", startPlacing);
+    const home = document.createElement("button"); home.className = "btn"; home.textContent = "Reset popup position";
+    home.addEventListener("click", () => savePopupPosition(getPath(defaults, "effects.popupX"), getPath(defaults, "effects.popupY")));
+    const where = document.createElement("span"); where.className = "help";
+    where.textContent = "  Popup at " + Math.round(getPath(draft, "effects.popupX")) + "% across, " + Math.round(getPath(draft, "effects.popupY")) + "% down.";
+    tools.appendChild(place); tools.appendChild(home); tools.appendChild(where);
+  }
+  if (t.custom === "debug") renderDebug(main);
+  if (t.custom === "profiles") renderProfiles(main);
+}
+
+function renderDebug(main) {
+  const bar = document.createElement("div"); bar.style.cssText = "display:flex;gap:8px;margin-top:14px";
+  const scan = document.createElement("button"); scan.className = "btn"; scan.textContent = "Show candidates now";
+  scan.addEventListener("click", () => ml.send("sncasual_debug", { cmd: "scan" }));
+  const poll = document.createElement("button"); poll.className = "btn"; const aiMode = getPath(saved, "general.mode") === 1;  // the DLL polls with the saved settings
+  const modeUnsaved = getPath(draft, "general.mode") !== getPath(saved, "general.mode");
+  poll.textContent = "Run one poll now (" + (aiMode ? "AI-driven" : "Classic") + ")";
+  poll.title = "Ignores the delay between scenes. Uses the saved Mode: " + (aiMode ? "a pair starts an approach (walk over, then a prompt); SNCasual never starts the scene" : "SNCasual starts the SexLab scene") + ". Solo scenes always run Classic." + (modeUnsaved ? " You changed Mode but have not saved it yet." : "");
+  if (modeUnsaved) poll.textContent += " - save to use the new mode";
+  poll.addEventListener("click", () => ml.send("sncasual_debug", { cmd: "poll" }));
+  const clear = document.createElement("button"); clear.className = "btn"; clear.textContent = "Clear SNCasual bonds";
+  clear.addEventListener("click", () => {
+    if (clear.dataset.armed) { delete clear.dataset.armed; ml.send("sncasual_debug", { cmd: "clearBonds" }); }
+    else { clear.dataset.armed = "1"; clear.textContent = "Click again to clear"; }
+  });
+  const toastBtn = document.createElement("button"); toastBtn.className = "btn"; toastBtn.textContent = "Test scene popup"; toastBtn.title = "Shows a sample popup only; starts nothing.";
+toastBtn.addEventListener("click", () => ml.send("sncasual_debug", { cmd: "toast" }));
+const clearScenes = document.createElement("button"); clearScenes.className = "btn"; clearScenes.textContent = "Clear active scenes";
+clearScenes.title = "Stop counting SNCasual scenes and approaches toward the max. Scenes already playing keep playing; walking NPCs are released.";
+clearScenes.addEventListener("click", () => ml.send("sncasual_debug", { cmd: "clearScenes" }));
+bar.appendChild(scan); bar.appendChild(poll); bar.appendChild(toastBtn); bar.appendChild(clearScenes); bar.appendChild(clear); main.appendChild(bar);
+  if (!lastDebug) return;
+  const d = lastDebug;
+  const info = document.createElement("p"); info.className = "help";
+  info.textContent = `Scanned ${d.scanned}, eligible ${d.eligible.length}, active scenes ${d.activeEncounters}, arousal source: ${d.arousalSource}` +
+    (d.childNearby ? ", PAUSED: child nearby (" + d.childNearby + ")" : "") + (d.playerInScene ? ", player in a scene" : "") + (d.sexlabFound ? "" : ", SEXLAB NOT FOUND") +
+    (d.skyrimNetFound ? ", SkyrimNet found" : ", SkyrimNet not found") + (d.aiDriven && !d.skyrimNetFound ? " (AI-driven runs as Classic)" : "") +
+    (d.paused ? ", PAUSED: " + d.paused : "") + (d.blacklistedHere ? ", you are in a blacklisted place (" + d.blacklistedHere + ")" : "") +
+    (d.consentPending ? ", waiting for your Yes/No" : "") + (d.excludedByMods ? ", " + d.excludedByMods + " actor(s) excluded by other mods" : "");
+  main.appendChild(info);
+  if (d.scenes && d.scenes.length) {
+    const st = document.createElement("table"); st.className = "debug";
+    st.innerHTML = "<tr><th>Scene</th><th>Actors</th><th>Framework</th><th>State</th><th>Time</th></tr>";
+    for (const sc of d.scenes) {
+      const tr = document.createElement("tr");
+      for (const text of ["#" + sc.id + (sc.solo ? " (solo)" : ""), sc.actors, sc.framework || "SexLab", sc.started ? "running" : "waiting for " + (sc.framework || "SexLab"), Math.floor(sc.seconds / 60) + "m " + (sc.seconds % 60) + "s"]) {
+        const td = document.createElement("td"); td.textContent = text; tr.appendChild(td);
+      }
+      st.appendChild(tr);
+    }
+    main.appendChild(st);
+  }
+  const as = d.approachStats;
+  if (as && as.started) {
+    const done = as.scenes + as.notArrived + as.noScene + as.other + (as.neverSpoke || 0);
+    const ps = document.createElement("p"); ps.className = "help";
+    ps.textContent = `AI approaches since loading: ${done} finished` + (as.inProgress ? `, ${as.inProgress} in progress` : "") +
+      `; led to a scene: ${as.scenes} (${done ? Math.round(100 * as.scenes / done) : 0}%)` +
+      `; no scene after the prompt: ${as.noScene}; never got to speak: ${as.neverSpoke || 0}; did not arrive: ${as.notArrived}; other: ${as.other}`;
+    main.appendChild(ps);
+  }
+  if (d.approachPlaces && d.approachPlaces.length) {
+    const pt = document.createElement("table"); pt.className = "debug";
+    pt.innerHTML = "<tr><th>Location</th><th>Approaches</th><th>Led to a scene</th><th>No scene after the prompt</th><th>Never got to speak</th><th>Did not arrive</th><th>Other</th></tr>";
+    for (const p of [...d.approachPlaces].sort((a, b) => b.finished - a.finished)) {
+      const tr = document.createElement("tr");
+      for (const text of [p.place, p.finished, `${p.scenes} (${p.finished ? Math.round(100 * p.scenes / p.finished) : 0}%)`, p.noScene, p.neverSpoke || 0, p.notArrived, p.other]) {
+        const td = document.createElement("td"); td.textContent = text; tr.appendChild(td);
+      }
+      pt.appendChild(tr);
+    }
+    main.appendChild(pt);
+  }
+  if ((d.desperation && d.desperation.length) || (d.pairBars && d.pairBars.length)) {
+    const dp = document.createElement("p"); dp.className = "help";
+    dp.textContent = "Desperation (AI-driven): " + ((d.desperation || []).map(x => `${x.name} ${x.level}/${d.desperationMax}`).join(", ") || "none") +
+      ". Kept apart: " + ((d.pairBars || []).map(b => `${b.a} and ${b.b} (${b.minutes} game min)`).join(", ") || "none") + ".";
+    main.appendChild(dp);
+  }
+  if (d.approaches && d.approaches.length) {
+    const at = document.createElement("table"); at.className = "debug";
+    at.innerHTML = "<tr><th>Approach</th><th>Initiator</th><th>Partner</th><th>Others</th><th>Stage</th><th>Time in stage</th><th>Distance</th></tr>";
+    const STAGES = { walking: "walking over", arrived: "arrived, waiting to prompt", prompted: "prompted, watching for a scene", waitingQuiet: "never got to speak, waiting for quiet", retry: "prompted again, watching for a scene" };
+    for (const ap of d.approaches) {
+      const tr = document.createElement("tr");
+      for (const text of ["#" + ap.id, ap.walker, ap.target + (ap.targetWalks ? " (walking too)" : ""), (ap.others || []).map(o => `${o.name} (${o.distance >= 0 ? o.distance : "?"})`).join(", ") || "-", STAGES[ap.stage] || ap.stage, ap.seconds + "s", ap.distance >= 0 ? ap.distance : "?"]) {
+        const td = document.createElement("td"); td.textContent = text; tr.appendChild(td);
+      }
+      at.appendChild(tr);
+    }
+    main.appendChild(at);
+  }
+  const genders = ["male", "female", "futa", "creature (m)", "creature (f)"];
+  const table = document.createElement("table"); table.className = "debug";
+  table.innerHTML = "<tr><th>Name</th><th>Arousal</th><th>Needs</th><th>Gender</th><th>Notes</th></tr>";
+  for (const e of d.eligible) {
+    const tr = document.createElement("tr");
+    const notes = [e.player && "player", e.follower && "follower", e.creature && "creature"].filter(Boolean).join(", ");
+    for (const text of [e.name || e.formId, e.arousal, e.threshold, genders[e.gender] || "?", notes]) {
+      const td = document.createElement("td"); td.textContent = text; tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  main.appendChild(table);
+  const bp = document.createElement("p"); bp.className = "help";
+  bp.textContent = `SNCasual bonds: ${d.bondCount || 0}` + (d.slenFound ? " · SexLab Eager NPCs found" : "");
+  main.appendChild(bp);
+  if (d.bonds && d.bonds.length) {
+    const bt = document.createElement("table"); bt.className = "debug";
+    bt.innerHTML = "<tr><th>Pair</th><th>Bond</th><th>Effective rank</th></tr>";
+    for (const b of d.bonds) {
+      const tr = document.createElement("tr");
+      for (const text of [`${b.a} & ${b.b}`, "+" + b.bond, b.effective]) {
+        const td = document.createElement("td"); td.textContent = text; tr.appendChild(td);
+      }
+      bt.appendChild(tr);
+    }
+    main.appendChild(bt);
+  }
+  const ex = Object.entries(d.excluded || {});
+  if (ex.length) {
+    const p2 = document.createElement("p"); p2.className = "help";
+    p2.textContent = "Excluded: " + ex.map(([k, v]) => `${k} (${v})`).join(", ");
+    main.appendChild(p2);
+  }
+}
+
+function renderProfiles(main) {
+  const bar = document.createElement("div"); bar.style.cssText = "display:flex;gap:8px;margin-top:6px";
+  const name = document.createElement("input"); name.type = "text"; name.placeholder = "Profile name"; name.maxLength = 40;
+  const save = document.createElement("button"); save.className = "btn"; save.textContent = "Save current settings";
+  save.addEventListener("click", () => {
+    if (dirty()) { setMsg("Save your changes first, then save the profile.", "bad"); return; }
+    ml.send("sncasual_profile", { action: "save", name: name.value });
+  });
+  const reset = document.createElement("button"); reset.className = "btn"; reset.textContent = "Restore built-in defaults";
+  reset.title = "Loads SNCasual's original values for every setting (not your Default profile).";
+  reset.addEventListener("click", () => ml.send("sncasual_profile", { action: "reset" }));
+  bar.appendChild(name); bar.appendChild(save); bar.appendChild(reset); main.appendChild(bar);
+
+  const list = document.createElement("div"); list.className = "profiles";
+  for (const p of meta.profiles || []) {
+    const row = document.createElement("div"); row.className = "profile";
+    const n = document.createElement("span"); n.className = "pname"; n.textContent = p;
+    const load = document.createElement("button"); load.className = "btn"; load.textContent = "Load";
+    load.addEventListener("click", () => ml.send("sncasual_profile", { action: "load", name: p }));
+    const over = document.createElement("button"); over.className = "btn"; over.textContent = "Save";
+    over.title = "Saves the current settings over this profile.";
+    over.addEventListener("click", () => {
+      if (dirty()) { setMsg("Save your changes first, then save the profile.", "bad"); return; }
+      ml.send("sncasual_profile", { action: "save", name: p });
+    });    const del = document.createElement("button"); del.className = "btn"; del.textContent = "Delete";
+    del.addEventListener("click", () => ml.send("sncasual_profile", { action: "delete", name: p }));
+    row.appendChild(n); row.appendChild(load); row.appendChild(over); row.appendChild(del); list.appendChild(row);
+  }
+  if (!(meta.profiles || []).length) { const e = document.createElement("p"); e.className = "help"; e.textContent = "No profiles yet."; list.appendChild(e); }
+  main.appendChild(list);
+}
+
+// ---------------------------------------------------------------- key capture
+function startCapture(f, box) {
+  stopCapture();
+  capture = { field: f, box };
+  box.classList.add("capturing"); box.textContent = "Press a key...";
+  ml.send("__escapecapture", "1");   // let Escape cancel instead of closing the page
+}
+function stopCapture() {
+  if (!capture) return;
+  capture.box.classList.remove("capturing");
+  capture = null;
+  ml.send("__escapecapture", "0");
+}
+document.addEventListener("keydown", (e) => {
+  if (!capture) return;
+  e.preventDefault(); e.stopPropagation();
+  const f = capture.field;
+  if (e.code === "Escape") { stopCapture(); renderContent(); return; }
+  const code = DIK[e.code];
+  if (!code) { setMsg("That key can't be used.", "bad"); return; }
+  if (RESERVED.has(code)) { setMsg("That key is used by the game or Magelight.", "bad"); return; }
+  const other = f.key === "general.hotkeyOpenSettings" ? "general.hotkeyToggleMod" : "general.hotkeyOpenSettings";
+  if (getPath(draft, other) === code) { setMsg("That key is already used by the other SNCasual hotkey.", "bad"); return; }
+  setPath(draft, f.key, code);
+  stopCapture(); renderContent(); refreshFooter();
+}, true);
+
+// ---------------------------------------------------------------- popup placement
+let placing = null;  // { x, y } in % while the sample card is on screen
+let positionSave = false;  // the next sncasual_saved answers a position-only save
+const placeCard = document.getElementById("placecard");
+function showPlaceCard() {
+  placeCard.style.left = placing.x + "%";
+  placeCard.style.top = placing.y + "%";
+}
+function startPlacing() {
+  stopCapture();
+  placing = { x: Number(getPath(draft, "effects.popupX")), y: Number(getPath(draft, "effects.popupY")) };
+  showPlaceCard();
+  document.body.classList.add("placing");
+  ml.send("__escapecapture", "1");   // Escape cancels placing instead of closing the page
+}
+function stopPlacing() {
+  if (!placing) return;
+  placing = null;
+  document.body.classList.remove("placing");
+  ml.send("__escapecapture", "0");
+}
+function savePopupPosition(x, y) {
+  x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
+  setPath(draft, "effects.popupX", x); setPath(draft, "effects.popupY", y);
+  if (saved) { setPath(saved, "effects.popupX", x); setPath(saved, "effects.popupY", y); }
+  // Only the position is sent; other unsaved edits stay in the draft.
+  positionSave = true;
+  ml.send("sncasual_save", { settings: { effects: { popupX: x, popupY: y } } });
+  renderContent(); refreshFooter();
+}
+let drag = null;
+placeCard.addEventListener("mousedown", (e) => {
+  const r = placeCard.getBoundingClientRect();
+  drag = { dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - r.top };
+  e.preventDefault();
+});
+document.addEventListener("mousemove", (e) => {
+  if (!drag || !placing) return;
+  const half = placeCard.offsetWidth / 2;
+  const cx = Math.min(Math.max(e.clientX - drag.dx, half), innerWidth - half);
+  const cy = Math.min(Math.max(e.clientY - drag.dy, 0), innerHeight - placeCard.offsetHeight);
+  placing.x = cx / innerWidth * 100; placing.y = cy / innerHeight * 100;
+  showPlaceCard();
+});
+document.addEventListener("mouseup", () => { drag = null; });
+document.getElementById("placeKeep").addEventListener("click", () => {
+  if (!placing) return;
+  const { x, y } = placing; stopPlacing(); savePopupPosition(x, y); setMsg("Popup position saved.", "good");
+});
+document.getElementById("placeCancel").addEventListener("click", () => { stopPlacing(); });
+document.addEventListener("keydown", (e) => {
+  if (!placing) return;
+  if (e.code === "Escape") { e.preventDefault(); e.stopPropagation(); stopPlacing(); }
+  else if (e.code === "Enter" || e.code === "NumpadEnter") { e.preventDefault(); e.stopPropagation(); document.getElementById("placeKeep").click(); }
+}, true);
+
+// ---------------------------------------------------------------- messages from SNCasual.dll
+function adopt(settings) {
+  saved = clone(settings);
+  draft = clone(settings);
+}
+ml.on("sncasual_state", (t) => {
+  const d = parse(t);
+  adopt(d.settings); defaults = d.defaults; meta = d.meta || {};
+  renderHeader(); renderTabs(); renderContent(); refreshFooter();
+  if (!dirty()) setMsg(meta.sexlabFound ? "" : "SexLab was not found. Check that SexLab is installed and enabled.", meta.sexlabFound ? "" : "bad");
+});
+ml.on("sncasual_saved", (t) => {
+  const d = parse(t);
+  if (d.ok && positionSave) {
+    // Keep the player's other unsaved edits: only the saved copy and the position change.
+    positionSave = false; saved = clone(d.settings);
+    setPath(draft, "effects.popupX", d.settings.effects.popupX); setPath(draft, "effects.popupY", d.settings.effects.popupY);
+    renderContent(); refreshFooter(); if (!dirty()) setMsg("Popup position saved.", "good");
+  } else if (d.ok) { adopt(d.settings); renderContent(); refreshFooter(); setMsg("Saved.", "good"); }
+  else { positionSave = false; setMsg("Not saved: " + d.error, "bad"); }
+});
+ml.on("sncasual_profile_result", (t) => {
+  const d = parse(t);
+  meta.profiles = d.profiles;
+  if (d.ok && (d.action === "load" || d.action === "reset")) adopt(d.settings);
+  renderContent(); refreshFooter();
+  const done = { save: "Profile saved.", load: "Profile loaded.", delete: "Profile deleted.", reset: "Built-in defaults restored (not the Default profile).", list: "" };
+  setMsg(d.ok ? done[d.action] : ("Failed: " + d.error), d.ok ? "good" : "bad");
+});
+let pendingLocationKey = null;
+ml.on("sncasual_location_result", (t) => {
+  const d = parse(t);
+  const key = pendingLocationKey || "filters.locationBlacklist"; pendingLocationKey = null;
+  if (!d.entry) { setMsg("You are not in a named location or cell.", "bad"); return; }
+  const list = getPath(draft, key) || [];
+  const id = d.entry.split(";")[0].trim();
+  if (list.some(e => e.split(";")[0].trim() === id)) { setMsg("Already in the list: " + d.entry); return; }
+  setPath(draft, key, [...list, d.entry]);
+  renderContent(); refreshFooter(); setMsg("Added " + d.entry + ". Save to keep it.");
+});
+ml.on("sncasual_debug_result",(t) => { lastDebug = parse(t); if (tab === "debug") renderContent(); });
+ml.on("__uimode", (v) => { if (String(v) === "1") ml.send("sncasual_request", {}); else { stopCapture(); stopPlacing(); } });
+
+// ---------------------------------------------------------------- footer
+document.getElementById("save").addEventListener("click", () => { if (dirty()) ml.send("sncasual_save", { settings: draft }); });
+document.getElementById("revert").addEventListener("click", () => { draft = clone(saved); renderContent(); refreshFooter(); setMsg("Changes reverted."); });
+document.getElementById("close").addEventListener("click", () => { stopCapture(); stopPlacing(); ml.send("sncasual_close", {}); });
+
+renderTabs(); renderContent(); refreshFooter();
+ml.send("sncasual_request", {});
+</script>
+</body>
+</html>
