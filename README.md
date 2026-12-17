@@ -69,6 +69,12 @@ move: a quiet event by default, or narration the initiator speaks to with *Nudge
 (*AI-driven: nudge text*; empty turns it off). SkyrimNet SexLab's own "ask before a scene
 starts" option covers your consent in this mode.
 
+**Flirty approach** (*AI-driven: flirty approach*, off by default): for more conversation before sex.
+The initiator opens with small talk instead, the wait is 5 minutes (*AI-driven: flirty wait for a scene*),
+and there are two nudges instead of one: a flirt a quarter of the way through (a quiet event by default)
+and a clear proposition three quarters through (narration by default). Each has its own text and
+narration switch on the AI tab.
+
 **Groups**: *Max participants* above 2 lets a pairing grow. Each extra member who qualifies joins
 on a *Group chance* roll. Everyone in a group must like and see each other. AI-driven groups stop
 at three (the most SkyrimNet SexLab's actions take); the initiator and the third walk to the partner.

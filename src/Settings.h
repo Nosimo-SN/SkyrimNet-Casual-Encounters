@@ -166,6 +166,16 @@ namespace SNCasual
         std::string promptText{ "{initiator} walks up to {partner}, unable to hide their desire." };
         bool nudgeSpeaks{ false };   // true: the nudge is narration (the initiator speaks); false: a quiet event both learn
         std::string nudgeText{ "{partner} seems to be losing interest. If {initiator} wants this, now is the time to make a move." };  // halfway through the wait; empty = no nudge
+        // Flirty approach (optional): a longer wait that opens with small talk and warms up in two pushes.
+        // In a group, {partner} in these texts stands for the partner and the others.
+        bool flirtyApproach{ false };
+        float flirtyWatchSeconds{ 300.0f };    // replaces watchSeconds while flirty is on
+        std::string flirtyAwarenessText{ "{initiator} is drawn to {partner} and would like to get to know them better." };
+        std::string flirtyOpenText{ "{initiator} walks up to {partner} and strikes up a friendly conversation." };
+        std::string flirtyEarlyText{ "{initiator} lets the conversation turn flirtatious: a compliment, a lingering look, a little teasing." };  // a quarter through the wait
+        bool flirtyEarlySpeaks{ false };
+        std::string flirtyLateText{ "{initiator} makes their interest in {partner} plain and propositions them." };  // three quarters through
+        bool flirtyLateSpeaks{ true };
     };
 
     struct EffectSettings
@@ -203,7 +213,7 @@ namespace SNCasual
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RelationshipSettings, playerGainEnabled, useSlen, gainChance, showNotifications, npcBondsEnabled, npcBondsWriteVanilla, npcBondMax, uniqueOnly)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FilterSettings, skipSameSex, noMultipleMales, femalesOnly, futaOnly, excludedRaces, excludedFactions, excludeEssential, creaturesAllowed, creatureArousal, noCreaturesWithMales, respectMarriage, respectOrientation, orientationExperiment, locationBlacklist)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LocationSettings, scanRadius, preferBeds, bedRadius, limitBystanders, maxBystanders, skipCities, skipInns, skipCastles, pauseNearChildren, calmBystanders, calmRadius, calmDuration)
-    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AISettings, classicEvents, maxLlmCallsPerMinute, approachTimeout, arrivalDistance, watchSeconds, retryHoldSeconds, groupAwarenessText, groupPromptText, nudgeSpeaks, nudgeText, declineCooldownMinutes, desperationMax, chancePerLevel, pairBarHours, desperateLessPicky, desperationDecayHours, classicText, soloText, soloRejectedText, awarenessText, promptText)
+    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AISettings, classicEvents, maxLlmCallsPerMinute, approachTimeout, arrivalDistance, watchSeconds, retryHoldSeconds, groupAwarenessText, groupPromptText, nudgeSpeaks, nudgeText, flirtyApproach, flirtyWatchSeconds, flirtyAwarenessText, flirtyOpenText, flirtyEarlyText, flirtyEarlySpeaks, flirtyLateText, flirtyLateSpeaks, declineCooldownMinutes, desperationMax, chancePerLevel, pairBarHours, desperateLessPicky, desperationDecayHours, classicText, soloText, soloRejectedText, awarenessText, promptText)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EffectSettings, sexlabVoiceForSolo, notifications, sceneToasts, toastSeconds, popupX, popupY)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DebugSettings, logLevel)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SettingsData, schema, general, arousal, participants, relationships, filters, location, ai, effects, debug)

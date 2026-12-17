@@ -111,13 +111,14 @@ namespace SNCasual
         ClampValue(ai.approachTimeout, 10.0f, 180.0f);
         ClampValue(ai.arrivalDistance, 100.0f, 600.0f);
         ClampValue(ai.watchSeconds, 15.0f, 300.0f);
+        ClampValue(ai.flirtyWatchSeconds, 60.0f, 600.0f);
         ClampValue(ai.retryHoldSeconds, 10.0f, 300.0f);
         ClampValue(ai.declineCooldownMinutes, 0.0f, 720.0f);
         ClampValue(ai.desperationMax, 1, 10);
         ClampValue(ai.chancePerLevel, 0.0f, 50.0f);
         ClampValue(ai.pairBarHours, 0.0f, 48.0f);
         ClampValue(ai.desperationDecayHours, 0.1f, 24.0f);
-        for (auto* text : { &ai.classicText, &ai.soloText, &ai.soloRejectedText, &ai.awarenessText, &ai.promptText, &ai.groupAwarenessText, &ai.groupPromptText, &ai.nudgeText }) {
+        for (auto* text : { &ai.classicText, &ai.soloText, &ai.soloRejectedText, &ai.awarenessText, &ai.promptText, &ai.groupAwarenessText, &ai.groupPromptText, &ai.nudgeText, &ai.flirtyAwarenessText, &ai.flirtyOpenText, &ai.flirtyEarlyText, &ai.flirtyLateText }) {
             if (text->size() > 500) {
                 text->resize(500);
             }

@@ -1039,13 +1039,25 @@ namespace SNCasual
             const bool isGroup = group.size() > 2;
             // Groups gather a little wider than a pair stands.
             const float gatherDistance = ai.arrivalDistance * 1.5f;
-            auto sendPrompt = [&](bool a_withAwareness) {
-                const auto& awareness = group.size() > 2 ? ai.groupAwarenessText : ai.awarenessText;
-                const auto& prompt = group.size() > 2 ? ai.groupPromptText : ai.promptText;
-                if (a_withAwareness) {
-                    SkyrimNet::ContextEvent(Fill(awareness, walker, target, group), walker, target, group);
+            // The flirty texts name only {partner}; in a group that stands for the partner and the others.
+            auto flirty = [&](std::string a_text) {
+                if (isGroup) {
+                    for (auto pos = a_text.find("{partner}"); pos != std::string::npos; pos = a_text.find("{partner}", pos + 22)) {
+                        a_text.replace(pos, 9, "{partner} and {others}");
+                    }
                 }
-                return SkyrimNet::Prompt(Fill(prompt, walker, target, group), walker, target, group);
+                return Fill(std::move(a_text), walker, target, group);
+            };
+            const double watch = ai.flirtyApproach ? ai.flirtyWatchSeconds : ai.watchSeconds;
+            auto sendPrompt = [&](bool a_withAwareness) {
+                const std::string awareness = ai.flirtyApproach ? flirty(ai.flirtyAwarenessText) :
+                                                                  Fill(isGroup ? ai.groupAwarenessText : ai.awarenessText, walker, target, group);
+                const std::string prompt = ai.flirtyApproach ? flirty(ai.flirtyOpenText) :
+                                                               Fill(isGroup ? ai.groupPromptText : ai.promptText, walker, target, group);
+                if (a_withAwareness && !awareness.empty()) {
+                    SkyrimNet::ContextEvent(awareness, walker, target, group);
+                }
+                return SkyrimNet::Prompt(prompt, walker, target, group);
             };
             const double inStage = _clock - ap.stageAt;
             // SkyrimNet SexLab locks the actors as soon as its Action_Start claims them, before SexLab starts. A lock
@@ -1127,7 +1139,7 @@ namespace SNCasual
                 [[fallthrough]];  // arrived: prompt on this same tick
             case Approach::Stage::kArrived:
                 if (!TakeLlmCall()) {
-                    if (_clock - ap.stageAt > ai.watchSeconds) {
+                    if (_clock - ap.stageAt > watch) {
                         return end(false, "no AI calls left this minute");
                     }
                     break;
@@ -1141,30 +1153,52 @@ namespace SNCasual
                 logger::info("Approach #{}: {} prompted to speak to {}{}", ap.id, NameOf(walker), NameOf(target), isGroup ? " and " + JoinNames(std::vector<RE::Actor*>(group.begin() + 2, group.end())) : "");
                 break;
             case Approach::Stage::kPrompted:
-                // Halfway through a conversation that is going somewhere, nudge the initiator to make their move.
-                // As an event: context only, sent at once. As narration: the initiator speaks, so it waits for a
-                // gap in the talk (up to three quarters of the window), then gives up on the nudge.
-                if (!ap.nudged && !ai.nudgeText.empty() && inStage > ai.watchSeconds * 0.5 && SkyrimNet::SpokeSince(ap.walker, ap.promptedAt)) {
-                    if (!ai.nudgeSpeaks) {
-                        ap.nudged = true;
-                        if (SkyrimNet::ContextEvent(Fill(ai.nudgeText, walker, target, group), walker, target, group)) {
-                            logger::info("Approach #{}: {} nudged to make a move (event)", ap.id, NameOf(walker));
-                        }
-                    } else if (inStage > ai.watchSeconds * 0.75) {
-                        ap.nudged = true;
-                        logger::debug("Approach #{}: no quiet moment for the nudge; skipped", ap.id);
-                    } else if (SkyrimNet::SecondsSinceAnyLine() >= 3.0 && TakeLlmCall()) {
-                        ap.nudged = true;
-                        if (SkyrimNet::Prompt(Fill(ai.nudgeText, walker, target, group), walker, target, group)) {
-                            logger::info("Approach #{}: {} nudged to make a move (narration)", ap.id, NameOf(walker));
+                // Nudges for a conversation that is going somewhere. Classic: one halfway, telling the initiator
+                // to make their move. Flirty: a quarter through (flirt) and three quarters through (proposition).
+                // An event is context only, sent at once. Narration makes the initiator speak, so it waits for a
+                // gap in the talk (up to a quarter of the window), then that nudge is skipped.
+                {
+                    struct Push
+                    {
+                        double at;
+                        std::string text;
+                        bool speaks;
+                    };
+                    std::vector<Push> pushes;
+                    if (ai.flirtyApproach) {
+                        pushes.push_back({ 0.25, flirty(ai.flirtyEarlyText), ai.flirtyEarlySpeaks });
+                        pushes.push_back({ 0.75, flirty(ai.flirtyLateText), ai.flirtyLateSpeaks });
+                    } else {
+                        pushes.push_back({ 0.5, Fill(ai.nudgeText, walker, target, group), ai.nudgeSpeaks });
+                    }
+                    if (ap.pushesDone < pushes.size()) {
+                        const auto& push = pushes[ap.pushesDone];
+                        const auto n = ap.pushesDone + 1;
+                        if (push.text.empty()) {
+                            ap.pushesDone = n;
+                        } else if (inStage > watch * push.at && SkyrimNet::SpokeSince(ap.walker, ap.promptedAt)) {
+                            if (!push.speaks) {
+                                ap.pushesDone = n;
+                                if (SkyrimNet::ContextEvent(push.text, walker, target, group)) {
+                                    logger::info("Approach #{}: {} nudged ({} of {}, event)", ap.id, NameOf(walker), n, pushes.size());
+                                }
+                            } else if (inStage > watch * (push.at + 0.25)) {
+                                ap.pushesDone = n;
+                                logger::debug("Approach #{}: no quiet moment for nudge {}; skipped", ap.id, n);
+                            } else if (SkyrimNet::SecondsSinceAnyLine() >= 3.0 && TakeLlmCall()) {
+                                ap.pushesDone = n;
+                                if (SkyrimNet::Prompt(push.text, walker, target, group)) {
+                                    logger::info("Approach #{}: {} nudged ({} of {}, narration)", ap.id, NameOf(walker), n, pushes.size());
+                                }
+                            }
                         }
                     }
                 }
-                if (inStage > ai.watchSeconds) {
+                if (inStage > watch) {
                     // Still talking: keep watching (up to twice the wait) instead of cutting a live conversation off.
                     const auto recent = std::chrono::steady_clock::now() - std::chrono::seconds(static_cast<int>(kStillTalkingSeconds));
                     const bool talking = std::ranges::any_of(group, [&](RE::Actor* a) { return SkyrimNet::SpokeSince(a->GetFormID(), recent); });
-                    if (talking && inStage < ai.watchSeconds * 2.0) {
+                    if (talking && inStage < watch * 2.0) {
                         if (!ap.extended) {
                             ap.extended = true;
                             logger::info("Approach #{}: still talking when the wait ran out; watching a while longer", ap.id);
