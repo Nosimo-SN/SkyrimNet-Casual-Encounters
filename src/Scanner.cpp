@@ -153,7 +153,7 @@ namespace SNCasual
             const char* name = c.actor ? c.actor->GetDisplayFullName() : "";
             list.push_back({
                 { "name", name ? name : "" },
-                { "formId", fmt::format("{:08X}", c.id) },
+                { "formId", std::format("{:08X}", c.id) },
                 { "arousal", std::round(c.arousal) },
                 { "threshold", c.threshold },
                 { "gender", static_cast<std::int32_t>(c.gender) },

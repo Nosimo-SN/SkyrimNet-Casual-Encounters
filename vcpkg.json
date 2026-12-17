@@ -1,10 +1,20 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg/master/scripts/vcpkg.schema.json",
   "name": "sncasual",
-  "version-semver": "0.1.0",
+  "version-semver": "0.9.1",
   "description": "SkyrimNet Casual Encounters SKSE plugin",
   "dependencies": [
-    "commonlibsse-ng",
-    "nlohmann-json"
+    "directxmath",
+    "directxtk",
+    "nlohmann-json",
+    "rapidcsv",
+    {
+      "name": "spdlog",
+      "default-features": false,
+      "features": [
+        "wchar"
+      ]
+    },
+    "xbyak"
   ]
 }

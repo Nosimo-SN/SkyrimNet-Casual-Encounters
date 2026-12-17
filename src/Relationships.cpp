@@ -110,8 +110,8 @@ namespace SNCasual::Relationships
                 SetVanillaRank(npc, a_player, rank + 1);
                 logger::info("{} relationship with the player {} -> {}", Name(npc), rank, rank + 1);
                 if (r.showNotifications) {
-                    const auto text = fmt::format("{} {}", Name(npc), rank + 1 >= 4 ? "has fallen for you" : "likes you more");
-                    RE::DebugNotification(text.c_str());
+                    const auto text = std::format("{} {}", Name(npc), rank + 1 >= 4 ? "has fallen for you" : "likes you more");
+                    RE::SendHUDMessage::ShowHUDMessage(text.c_str());
                 }
             }
         }

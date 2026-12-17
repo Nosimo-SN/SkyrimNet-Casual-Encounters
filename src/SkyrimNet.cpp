@@ -165,7 +165,7 @@ namespace SNCasual::SkyrimNet
         const int version = PublicGetVersion ? PublicGetVersion() : 0;
         if (version < kMinApiVersion || !PublicRegisterEvent || !PublicIsActorBusy) {
             logger::warn("SkyrimNet API v{} is too old (SNCasual needs v{}); AI-driven mode will run as Classic", version, kMinApiVersion);
-            g_problem = fmt::format("SkyrimNet is too old (API v{}; SNCasual needs v{}). Classic scenes still work; AI-driven mode and SkyrimNet events are off.", version, kMinApiVersion);
+            g_problem = std::format("SkyrimNet is too old (API v{}; SNCasual needs v{}). Classic scenes still work; AI-driven mode and SkyrimNet events are off.", version, kMinApiVersion);
             return;
         }
         if (auto* data = RE::TESDataHandler::GetSingleton()) {

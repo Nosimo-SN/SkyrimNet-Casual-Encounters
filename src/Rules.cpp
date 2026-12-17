@@ -89,7 +89,7 @@ namespace SNCasual::Rules
             if (!file) {
                 return {};
             }
-            return fmt::format("{}|0x{:06X}", file->GetFilename(), a_form->GetLocalFormID());
+            return std::format("{}|0x{:06X}", file->GetFilename(), a_form->GetLocalFormID());
         }
     }
 

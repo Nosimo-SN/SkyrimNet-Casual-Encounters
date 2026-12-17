@@ -27,11 +27,16 @@ scripts from each mod are used.
 
 | Library | License |
 | --- | --- |
-| [CommonLibSSE-NG](https://github.com/CharmedBaryon/CommonLibSSE-NG), via vcpkg | MIT |
+| [CommonLibSSE-NG](https://github.com/alandtse/CommonLibVR) v20.1.0 (alandtse), via CMake FetchContent | [GPL-3.0-or-later with modding and linking exceptions](https://github.com/alandtse/CommonLibVR/blob/v20.1.0/EXCEPTIONS.md) |
+| [commonlib-shared](https://github.com/libxse/commonlib-shared), fetched by CommonLibSSE-NG | GPL-3.0-or-later |
 | [nlohmann/json](https://github.com/nlohmann/json), via vcpkg | MIT |
-| spdlog, fmt and other CommonLibSSE-NG dependencies, via vcpkg | MIT and compatible |
+| spdlog, fmt, DirectXTK, DirectXMath, rapidcsv, xbyak, via vcpkg | MIT and compatible |
 
-The release DLL links these statically; their MIT notices apply to it.
+The release DLL links these statically, so their notices apply to it. Because CommonLibSSE-NG and
+commonlib-shared are GPL-3.0-or-later, the DLL as a whole is distributed under the GPL-3.0-or-later; its complete source is
+this repository at the release's tag plus the libraries above at the versions pinned in `CMakeLists.txt`
+and `vcpkg-configuration.json`. SNCasual's own source files stay under the MIT License.
+The release zip carries these notices and the license texts in `SKSE/Plugins/SNCasual.LICENSE.txt`.
 
 ## Mods SNCasual works with
 

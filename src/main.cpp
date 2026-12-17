@@ -51,7 +51,7 @@ namespace
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
-    SKSE::Init(a_skse);
+    SKSE::Init(a_skse, { .log = false });  // SetupLog makes our own
     SetupLog();
     spdlog::info("SNCasual {} loading", SNCASUAL_VERSION_STRING);
 

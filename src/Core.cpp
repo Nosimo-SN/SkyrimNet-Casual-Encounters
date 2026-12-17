@@ -161,7 +161,7 @@ namespace SNCasual
         if (setting == NotifyLevel::kOff || static_cast<std::int32_t>(a_level) > static_cast<std::int32_t>(setting)) {
             return;
         }
-        RE::DebugNotification(a_text.c_str());
+        RE::SendHUDMessage::ShowHUDMessage(a_text.c_str());
     }
 
     bool Core::IsReserved(RE::FormID a_id) const
@@ -405,7 +405,7 @@ namespace SNCasual
             const bool inside = g.timeWindowStart < g.timeWindowEnd ? (hour >= g.timeWindowStart && hour < g.timeWindowEnd) :
                                                                       (hour >= g.timeWindowStart || hour < g.timeWindowEnd);  // wraps past midnight
             if (!inside) {
-                return fmt::format("outside the time window {:.1f}-{:.1f}, now {:.1f}", g.timeWindowStart, g.timeWindowEnd, hour);
+                return std::format("outside the time window {:.1f}-{:.1f}, now {:.1f}", g.timeWindowStart, g.timeWindowEnd, hour);
             }
         }
         if (!a_scan.combatNearby.empty()) {
@@ -422,7 +422,7 @@ namespace SNCasual
                 if ((!place || !*place) && player->GetParentCell()) {
                     place = player->GetParentCell()->GetFullName();
                 }
-                return fmt::format("location skipped: {} ({})", (place && *place) ? place : "here",
+                return std::format("location skipped: {} ({})", (place && *place) ? place : "here",
                     entry.empty() ? "Location tab setting" : "blacklist entry " + entry);
             }
         }        // Passing through: nothing starts until the player has been somewhere for a while, so no trail of
@@ -1597,7 +1597,7 @@ namespace SNCasual
         if (!SexLab::Found()) {
             problems.emplace_back("SexLab Framework was not found. SNCasual starts nothing without it.");
         } else if (_sexlabVersion > 0 && _sexlabVersion < kMinSexLabVersion) {
-            problems.emplace_back(fmt::format("SexLab Framework is too old ({}; SNCasual needs 1.62 or newer).", _sexlabVersion));
+            problems.emplace_back(std::format("SexLab Framework is too old ({}; SNCasual needs 1.62 or newer).", _sexlabVersion));
         }
         if (const auto sn = SkyrimNet::Problem(); !sn.empty()) {
             problems.push_back(sn);

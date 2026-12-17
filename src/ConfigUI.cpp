@@ -59,7 +59,7 @@ namespace SNCasual
         const auto result = _api->RegisterMod(&desc, &_mod);
         if (result != ML::Result::Ok) {
             logger::error("Magelight RegisterMod failed ({}); is Magelight UI 1.11.0 or newer installed?", static_cast<int>(result));
-            _problem = fmt::format("Magelight UI {} could not load SNCasual's pages (SNCasual needs 1.11.0 or newer). The settings page and popups are unavailable.", _api->hostVersion ? _api->hostVersion : "?");
+            _problem = std::format("Magelight UI {} could not load SNCasual's pages (SNCasual needs 1.11.0 or newer). The settings page and popups are unavailable.", _api->hostVersion ? _api->hostVersion : "?");
             _mod = 0;
             return;
         }
@@ -146,7 +146,7 @@ namespace SNCasual
         if (waited >= 5) {
             logger::warn("Scene popup page never confirmed a popup; switching to vanilla notifications for this session");
             _toastFallback = true;
-            RE::DebugNotification(_lastToastText.c_str());
+            RE::SendHUDMessage::ShowHUDMessage(_lastToastText.c_str());
         }
     }
 
@@ -282,7 +282,7 @@ namespace SNCasual
             auto& self = Get();
             if (!self.Available() || self._toastFallback) {
                 // No Magelight, or its popup page never confirmed one: use the vanilla corner message.
-                RE::DebugNotification(plain.c_str());
+                RE::SendHUDMessage::ShowHUDMessage(plain.c_str());
                 return;
             }
             self._lastToastText = plain;
@@ -293,7 +293,7 @@ namespace SNCasual
             if (self._toastView == 0) {
                 logger::warn("Scene popup: the toast view does not exist (see Magelight.log); using vanilla notifications");
                 self._toastFallback = true;
-                RE::DebugNotification(plain.c_str());
+                RE::SendHUDMessage::ShowHUDMessage(plain.c_str());
                 return;
             }
             if (!self._toastAckBound) {
@@ -464,9 +464,9 @@ namespace SNCasual
                 _id(a_id) {}
             ~ConsentCallback() override = default;
 
-            void Run(Message a_msg) override
+            void operator()(std::uint8_t a_button) override
             {
-                const auto raw = static_cast<std::int32_t>(a_msg);
+                const auto raw = static_cast<std::int32_t>(a_button);
                 const bool yes = raw == 0 || raw == 4;  // some runtimes report buttons from 4
                 logger::info("Consent #{}: vanilla message box answered (button {}) -> {}", _id, raw, yes ? "yes" : "no");
                 SKSE::GetTaskInterface()->AddTask([id = _id, yes]() { Core::Get().OnConsent(id, yes); });
@@ -485,12 +485,9 @@ namespace SNCasual
             RE::BSTSmartPointer<RE::IMessageBoxCallback> callback{ new ConsentCallback(a_id) };
             if (!REL::Module::IsVR()) {
                 // MessageBoxData is not registered with the UI-data factory on AE: use the engine's
-                // typed message-box entry (SE 51421, AE 52270, AE 1.6.1130+ 442726).
-                using Create = bool (*)(RE::BSString&, const RE::BSTSmartPointer<RE::IMessageBoxCallback>&, std::uint8_t, std::int32_t, std::int32_t,
-                    const RE::BSTArray<RE::BSString>&);
-                const auto aeId = REL::Module::get().version() >= REL::Version{ 1, 6, 1130, 0 } ? 442726ULL : 52270ULL;
-                static REL::Relocation<Create> create{ REL::RelocationID{ 51421ULL, aeId } };
-                return create(body, callback, std::uint8_t{ 0 }, std::int32_t{ 4 }, std::int32_t{ 10 }, buttons);
+                // typed message-box entry (CommonLib picks the ID for the running version).
+                return RE::MessageBoxMenu::Create(body, callback, std::uint8_t{ 0 }, RE::WARNING_TYPES::kScripts,
+                    RE::UI_DEPTH_PRIORITY::kMessage, buttons);
             }
             auto* queue = RE::UIMessageQueue::GetSingleton();
             auto* strings = RE::InterfaceStrings::GetSingleton();
@@ -504,14 +501,14 @@ namespace SNCasual
             data->bodyText = body;
             data->buttonText = buttons;
             data->callback = callback;
-            data->unk38 = 4;
-            data->unk3C = 1;
-            data->unk48 = 10;
-            data->unk4C = 0;
-            data->unk4D = 0;
-            data->unk4E = 0;
-            data->unk4F = 1;
-            data->QueueMessage();
+            data->warningType = RE::WARNING_TYPES::kScripts;
+            data->cancelButtonIndex = 1;
+            data->menuDepth = RE::UI_DEPTH_PRIORITY::kMessage;
+            data->buttonPressOffset = 0;
+            data->useHtml = false;
+            data->verticalButtons = false;
+            data->isCancellable = true;
+            RE::MessageBoxMenu::QueueMessage(data);
             return true;
         }
     }

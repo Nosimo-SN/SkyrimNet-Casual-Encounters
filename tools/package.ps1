@@ -47,6 +47,15 @@ foreach ($dir in "SKSE", "Source", "Magelight", "Scripts\Source") {
 New-Item -ItemType Directory -Force -Path "$data\SKSE\Plugins", "$data\Source\Scripts", "$data\Magelight" | Out-Null
 Copy-Item "$BuildDir\SNCasual.dll" "$data\SKSE\Plugins\" -Force
 if (-not $NoPdb -and (Test-Path "$BuildDir\SNCasual.pdb")) { Copy-Item "$BuildDir\SNCasual.pdb" "$data\SKSE\Plugins\" -Force }
+# The DLL contains CommonLibSSE-NG (GPL-3.0-or-later): ship our notices and the license texts with it.
+$clib = Join-Path $BuildDir "_deps\commonlibsse-src"
+$texts = "$root\THIRD_PARTY_NOTICES.md", "$root\LICENSE", "$clib\EXCEPTIONS.md", "$clib\COPYING.txt"
+$notice = foreach ($t in $texts) {
+    if (-not (Test-Path $t)) { throw "License text missing: $t. Run tools\build.ps1 first." }
+    "===== $(Split-Path $t -Leaf) ====="
+    [System.IO.File]::ReadAllText((Resolve-Path $t).Path)
+}
+[System.IO.File]::WriteAllText("$data\SKSE\Plugins\SNCasual.LICENSE.txt", ($notice -join "`r`n`r`n"))
 Copy-Item "$root\papyrus\Source\Scripts\SNCasual_*.psc" "$data\Source\Scripts\" -Force
 Copy-Item "$root\Data\Magelight\SNCasual" "$data\Magelight\" -Recurse -Force
 

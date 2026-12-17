@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1-beta (unreleased)
+
+- **Skyrim 1.7.104 support.** SNCasual now reads the new Address Library format that Skyrim 1.7.99
+  and newer use. 0.9.0 stopped at startup there with "failed to open address library file".
+  SE, AE 1.6.x and VR still use the same DLL.
+- Built on CommonLibSSE-NG 20.1.0 (was the older 3.x line). That library is GPL-3.0-or-later, so the
+  release DLL is now distributed under the GPL; SNCasual's own source stays MIT.
+
 ## 0.9.0-beta (2026-12-14)
 
 First public beta.

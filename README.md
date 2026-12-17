@@ -3,7 +3,7 @@
 > **Adults only.** This is an adult mod for Skyrim. It only ever involves adult NPCs: children are
 > never participants, and nothing starts while a child is nearby.
 
-**Version 0.9.0-beta.** An SKSE plugin for Skyrim SE and AE (one DLL) in the spirit of Arousal
+**Version 0.9.1-beta.** An SKSE plugin for Skyrim SE and AE (one DLL) in the spirit of Arousal
 Based Match Maker: aroused adult NPCs nearby pair up, and either SNCasual starts the scene or
 SkyrimNet decides whether one happens. Every setting lives on one Magelight UI page; there is
 no MCM and no ESP.
@@ -18,11 +18,12 @@ See [CHANGELOG.md](CHANGELOG.md) for what is new. Please report problems on the
 
 ## Installing
 
-Download `SNCasual-0.9.0-beta.zip` from [Releases](../../releases) and install it with Mod
+Download `SNCasual-0.9.1-beta.zip` from [Releases](../../releases) and install it with Mod
 Organizer 2 or Vortex like any other mod (the archive's root is the `Data` folder). It contains:
 
 ```
 SKSE/Plugins/SNCasual.dll
+SKSE/Plugins/SNCasual.LICENSE.txt
 Scripts/SNCasual_Native.pex, SNCasual_SexLab.pex, SNCasual_OStim.pex
 Source/Scripts/SNCasual_*.psc
 Magelight/SNCasual/...        the settings page, popups and consent box
@@ -35,7 +36,7 @@ Magelight UI's launcher (or set *Open settings hotkey* on the General tab).
 
 | Mod | Why |
 | --- | --- |
-| SKSE + Address Library for SKSE Plugins | The DLL |
+| SKSE + Address Library for SKSE Plugins | The DLL. Use the builds made for your game version. Skyrim 1.7.104 needs SNCasual 0.9.1 or newer and an Address Library release that includes `versionlib-1-7-104-0.bin` |
 | SexLab Framework 1.62 or newer (SexLab P+ should work, untested) | Scenes, genders, sexuality stat. Required even when OStim starts the scenes |
 | Magelight UI 1.11.0 or newer | The settings page, popups and the consent box |
 | SkyrimNet (C++ API v11 or newer) | AI-driven mode and SkyrimNet events. Without it, Classic still works |
@@ -231,14 +232,14 @@ tools/                  build.ps1, compile-papyrus.ps1, package.ps1, deploy.ps1
 1. Visual Studio 2022 with "Desktop development with C++" (CMake and Ninja come with it), Git,
    and vcpkg (`VCPKG_ROOT` set, or `..\vcpkg` next to this folder).
 2. `powershell -File tools\build.ps1` configures and builds `build\release\SNCasual.dll`
-   (the first configure builds CommonLibSSE-NG and takes a while).
+   (it also downloads and compiles CommonLibSSE-NG, so the first build takes a while).
 3. Compile the scripts. Only the vanilla, SKSE and SexLab script sources are needed; the stubs in
    `papyrus\stubs` stand in for OStim and for what SexLab's own sources call:
    ```
    powershell -File tools\compile-papyrus.ps1 -Compiler "<Skyrim>\Papyrus Compiler\PapyrusCompiler.exe" -Imports "<SKSE Scripts\Source>,<SexLab scripts\Source>,<vanilla Data\Source\Scripts>"
    ```
    List SKSE's sources before the vanilla ones.
-4. `powershell -File tools\package.ps1 [-Version 0.9.0-beta] [-NoPdb]` builds `dist\Data` and
+4. `powershell -File tools\package.ps1 [-Version 0.9.1-beta] [-NoPdb]` builds `dist\Data` and
    `dist\SNCasual-<version>.zip` (it also replaces the user and computer name the compiler writes
    into each `.pex`).
 5. `tools\deploy.ps1 -ModDir <MO2 mod folder>` copies it into a mod folder (backs up first,
@@ -250,6 +251,7 @@ across DLLs.
 
 ## License
 
-SNCasual is under the [MIT License](LICENSE). The bundled SkyrimNet and Magelight UI API headers
-are MIT licensed by their authors; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for them,
+SNCasual's source is under the [MIT License](LICENSE). The release DLL also contains CommonLibSSE-NG,
+which is GPL-3.0-or-later, so the DLL as a whole is distributed under the GPL. The bundled
+SkyrimNet and Magelight UI API headers are MIT licensed by their authors; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for them,
 the compile-time stubs and the build-time libraries.

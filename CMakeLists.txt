@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(
     SNCasual
-    VERSION 0.9.0
+    VERSION 0.9.1
     DESCRIPTION "SkyrimNet Casual Encounters"
     LANGUAGES CXX)
 
@@ -14,8 +14,25 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
 # std::function across the DLL boundary, so match it (see SkyrimNet PublicAPI.h).
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-find_package(CommonLibSSE CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+
+# CommonLibSSE-NG (alandtse's maintained fork), compiled from source at a fixed release.
+# It reads every Address Library format, including the one Skyrim 1.7.99 and newer use.
+# GPL-3.0-or-later: see THIRD_PARTY_NOTICES.md before changing how the DLL is released.
+include(FetchContent)
+set(ENABLE_SKYRIM_SE ON CACHE BOOL "" FORCE)
+set(ENABLE_SKYRIM_AE ON CACHE BOOL "" FORCE)
+set(ENABLE_SKYRIM_VR ON CACHE BOOL "" FORCE)
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(SKSE_SUPPORT_PATCH_SAFETY OFF CACHE BOOL "" FORCE)  # checks branch hooks; SNCasual has none
+FetchContent_Declare(
+    CommonLibSSE
+    GIT_REPOSITORY https://github.com/alandtse/CommonLibVR.git
+    GIT_TAG v20.1.0
+    GIT_SHALLOW TRUE
+    GIT_SUBMODULES extern/openvr)
+FetchContent_MakeAvailable(CommonLibSSE)
+include("${commonlibsse_SOURCE_DIR}/cmake/CommonLibSSE.cmake")  # add_commonlibsse_plugin
 
 set(SNCASUAL_SOURCES
     src/main.cpp

@@ -70,7 +70,7 @@ namespace SNCasual
             } else {
                 general.enabled = !general.enabled;
                 // Always shown, whatever the notification setting: the player pressed a key.
-                RE::DebugNotification(general.enabled ? "SNCasual enabled" : "SNCasual disabled");
+                RE::SendHUDMessage::ShowHUDMessage(general.enabled ? "SNCasual enabled" : "SNCasual disabled");
                 logger::info("SNCasual {} by hotkey", general.enabled ? "enabled" : "disabled");
             }
         }
