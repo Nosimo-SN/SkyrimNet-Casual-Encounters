@@ -9,7 +9,7 @@ SkyrimNet decides whether one happens. Every setting lives on one Magelight UI p
 no MCM and no ESP.
 
 - **SexLab** is the tested path.
-- **OStim** support is **experimental and untested**: testers wanted (see below).
+- **OStim** support is confirmed working by players (see below).
 - **VR** is **untested**: the DLL is built for VR too, but whether Magelight UI and its pages work
   in VR is unknown.
 
@@ -44,7 +44,7 @@ Magelight UI's launcher (or set *Open settings hotkey* on the General tab).
 | SkyrimNet SexLab | Recommended: narrates scenes, and in AI-driven mode its sex action starts them |
 | SexLab Aroused or OSL Aroused | Optional. Read when found; otherwise SNCasual's built-in arousal is used |
 | SexLab Eager NPCs (SLEN) | Optional. When found, scenes with you use SLEN's relationship roll and message |
-| OStim Standalone | Optional, experimental. Classic mode can start scenes in it |
+| OStim Standalone | Optional. Classic mode can start scenes in it; OStimNet can start them in AI-driven mode |
 
 About 10 seconds after a save loads, SNCasual checks for SexLab, SkyrimNet and Magelight UI. If one is
 missing or too old it shows one message box per session and writes the details to `SNCasual.log`.
@@ -55,7 +55,7 @@ Every polling interval SNCasual looks at the actors near you. Aroused adults tha
 roll the chance per poll (higher for people who like each other); a winner picks the partner it
 likes best, then the most aroused, then the nearest.
 
-**Classic mode** (General tab; the fallback when SkyrimNet is missing or too old): SNCasual starts the scene itself, in SexLab or (experimental) OStim,
+**Classic mode** (General tab; the fallback when SkyrimNet is missing or too old): SNCasual starts the scene itself, in SexLab or OStim,
 and tells SkyrimNet about it so the pair remember it. If you are in the pair and *Ask me first*
 is on (the default), a Yes/No box comes up first and the game pauses until you answer. *No*
 makes those NPCs rest as after a refusal. If SNCasual's own box cannot be shown, the vanilla message
@@ -194,11 +194,15 @@ No ESP needed:
   it out, for example `Keyword = SNCasual_Exclude|ActorTypeNPC|MyFaction`.
   The old name `SNCE_Exclude` still works.
 
-## OStim (experimental, untested)
+## OStim
 
 With *Scene framework* set to OStim (or Auto), Classic mode starts scenes through OStim's thread
 builder. Groups with a creature always use SexLab, and if OStim cannot start a scene SNCasual tries
-SexLab. OStim scenes count as busy in both modes. Please report what works and what does not.
+SexLab. OStim scenes count as busy in both modes. Players have confirmed it works; please report problems.
+
+With **OStimNet** in AI-driven mode, any OStim scene with both of them counts as success, a hug, kiss or
+dance included (the log names the type). When OStimNet's LLM evaluation accepts a scene, SNCasual waits
+up to 2 more minutes for it to start; a declined evaluation counts as a "no".
 
 ## Renamed from SNCE
 

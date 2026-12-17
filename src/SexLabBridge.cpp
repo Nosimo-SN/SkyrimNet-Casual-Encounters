@@ -126,6 +126,174 @@ namespace SNCasual
 
     bool SexLab::OStimLoaded() { return OStimFaction() != nullptr; }
 
+    namespace
+    {
+        struct Evaluation
+        {
+            std::int32_t result{ 0 };
+            std::chrono::steady_clock::time_point at{};
+        };
+        std::mutex g_ostimNetMutex;
+        std::unordered_map<RE::FormID, Evaluation> g_evaluations;
+        std::map<std::string, std::uint32_t> g_sceneTypes;
+
+        void ReadFormIds(const json& a_list, std::vector<RE::FormID>& a_out)
+        {
+            if (!a_list.is_array()) {
+                return;
+            }
+            for (const auto& id : a_list) {
+                if (id.is_number_unsigned() || id.is_number_integer()) {
+                    a_out.push_back(id.get<std::uint32_t>());
+                } else if (id.is_string()) {
+                    try {
+                        a_out.push_back(static_cast<RE::FormID>(std::stoul(id.get<std::string>(), nullptr, 0)));
+                    } catch (...) {
+                    }
+                }
+            }
+        }
+
+        class OStimNetSink final : public RE::BSTEventSink<SKSE::ModCallbackEvent>
+        {
+        public:
+            static OStimNetSink* Get()
+            {
+                static OStimNetSink sink;
+                return &sink;
+            }
+
+            RE::BSEventNotifyControl ProcessEvent(const SKSE::ModCallbackEvent* a_event, RE::BSTEventSource<SKSE::ModCallbackEvent>*) override
+            {
+                if (!a_event) {
+                    return RE::BSEventNotifyControl::kContinue;
+                }
+                const std::string_view name{ a_event->eventName.c_str() ? a_event->eventName.c_str() : "" };
+                if (name != "ostimnet_sexual_evaluation_finished" && name != "ostimnet_nonsexual_evaluation_finished") {
+                    return RE::BSEventNotifyControl::kContinue;
+                }
+                const auto result = static_cast<std::int32_t>(a_event->numArg);
+                if (result != 1 && result != 2) {
+                    return RE::BSEventNotifyControl::kContinue;  // 0: an LLM error, no answer either way
+                }
+                const auto j = json::parse(a_event->strArg.c_str() ? a_event->strArg.c_str() : "", nullptr, false);
+                std::vector<RE::FormID> ids;
+                if (!j.is_discarded() && j.is_object()) {
+                    for (const char* key : { "main", "secondary", "originalParticipants" }) {
+                        if (j.contains(key)) {
+                            ReadFormIds(j[key], ids);
+                        }
+                    }
+                }
+                if (ids.empty()) {
+                    logger::debug("{} ({}) named no actors", name, result == 1 ? "accepted" : "declined");
+                    return RE::BSEventNotifyControl::kContinue;
+                }
+                const auto now = std::chrono::steady_clock::now();
+                {
+                    std::scoped_lock lock(g_ostimNetMutex);
+                    for (auto id : ids) {
+                        g_evaluations[id] = { result, now };
+                    }
+                    if (g_evaluations.size() > 256) {
+                        std::erase_if(g_evaluations, [&](const auto& kv) { return now - kv.second.at > std::chrono::minutes(10); });
+                    }
+                }
+                logger::info("OStimNet evaluation {} for {} actor(s) ({})", result == 1 ? "accepted" : "declined", ids.size(), name);
+                return RE::BSEventNotifyControl::kContinue;
+            }
+        };
+
+        class ThreadTypeAnswer final : public RE::BSScript::IStackCallbackFunctor
+        {
+        public:
+            explicit ThreadTypeAnswer(std::uint32_t a_approachId) : _approachId(a_approachId) {}
+            void operator()(RE::BSScript::Variable a_result) override
+            {
+                std::string type = a_result.IsString() ? std::string(a_result.GetString()) : std::string{};
+                if (type.empty()) {
+                    type = "unknown";
+                }
+                {
+                    std::scoped_lock lock(g_ostimNetMutex);
+                    ++g_sceneTypes[type];
+                }
+                logger::info("Approach #{}: the OStim scene is {}", _approachId,
+                    type == "care" ? "a hug or kiss (care)" : type == "dance" ? "a dance" : type == "sexual" ? "sexual" : "of unknown type");
+            }
+            void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+        private:
+            std::uint32_t _approachId;
+        };
+
+        class SceneIdAnswer final : public RE::BSScript::IStackCallbackFunctor
+        {
+        public:
+            explicit SceneIdAnswer(std::uint32_t a_approachId) : _approachId(a_approachId) {}
+            void operator()(RE::BSScript::Variable a_result) override
+            {
+                const std::int32_t thread = a_result.IsInt() ? a_result.GetSInt() : -1;
+                auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+                if (thread < 0 || !vm) {
+                    logger::info("Approach #{}: OStim scene id not found", _approachId);
+                    return;
+                }
+                RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback{ new ThreadTypeAnswer(_approachId) };
+                vm->DispatchStaticCall("OStimNet"sv, "GetThreadType"sv, RE::MakeFunctionArguments(std::int32_t{ thread }), callback);
+            }
+            void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+        private:
+            std::uint32_t _approachId;
+        };
+    }
+
+    void SexLab::ListenToOStimNet()
+    {
+        if (!OStimNetLoaded()) {
+            return;
+        }
+        if (auto* mods = SKSE::GetModCallbackEventSource()) {
+            static bool registered = false;
+            if (!registered) {
+                mods->AddEventSink(OStimNetSink::Get());
+                registered = true;
+                logger::info("OStimNet found: approaches wait for its evaluations, and OStim scene types are logged");
+            }
+        }
+    }
+
+    bool SexLab::OStimNetLoaded()
+    {
+        auto* dh = RE::TESDataHandler::GetSingleton();
+        return dh && dh->LookupModByName("TT_OStimNet.esp"sv);
+    }
+
+    std::int32_t SexLab::OStimNetEvaluation(RE::FormID a_actor, std::chrono::steady_clock::time_point a_since)
+    {
+        std::scoped_lock lock(g_ostimNetMutex);
+        const auto it = g_evaluations.find(a_actor);
+        return it != g_evaluations.end() && it->second.at > a_since ? it->second.result : 0;
+    }
+
+    void SexLab::NoteOStimSceneType(std::uint32_t a_approachId, RE::Actor* a_actor)
+    {
+        auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+        if (!a_actor || !vm || !OStimNetLoaded()) {
+            return;
+        }
+        RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback{ new SceneIdAnswer(a_approachId) };
+        RE::Actor* actor = a_actor;
+        vm->DispatchStaticCall("OActor"sv, "GetSceneID"sv, RE::MakeFunctionArguments(std::move(actor)), callback);
+    }
+
+    std::map<std::string, std::uint32_t> SexLab::OStimSceneTypes()
+    {
+        std::scoped_lock lock(g_ostimNetMutex);
+        return g_sceneTypes;
+    }
+
     bool SexLab::StartOStimScene(std::uint32_t a_requestId, const std::vector<RE::Actor*>& a_actors, bool a_preferBed)
     {
         auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();

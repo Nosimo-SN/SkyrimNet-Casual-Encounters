@@ -98,6 +98,7 @@ namespace SNCasual
             std::uint32_t pushesDone{ 0 };  // nudges sent (or skipped) so far: the halfway one, or the flirty ones
             bool lockSeen{ false };      // SkyrimNet SexLab claimed the actors for a scene (an action was chosen)
             double lockLostAt{ -1.0 };   // when that claim ended without a scene showing up yet
+            double ostimAcceptedAt{ -1.0 };  // OStimNet's evaluation accepted: when (a scene should follow)
             bool extended{ false };      // the wait ran out mid-conversation and was extended
             std::chrono::steady_clock::time_point promptedAt{};
             float startDistance{ 0.0f };

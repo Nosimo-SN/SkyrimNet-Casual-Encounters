@@ -18,6 +18,7 @@ namespace SNCasual
         constexpr std::size_t kMaxGroupsPerPoll = 2;
         constexpr std::size_t kMaxSolosPerCheck = 2;
     constexpr double kSceneFailGraceSeconds = 20.0;  // after SkyrimNet SexLab's lock ends, time for the scene to show up
+    constexpr double kOStimNetStartSeconds = 120.0;  // after OStimNet accepts, how long its scene may take to start
     constexpr double kStillTalkingSeconds = 20.0;    // a line this recent counts as an ongoing conversation
         constexpr double kQuietSeconds = 8.0;  // no SkyrimNet line for this long = its queue is clear
         constexpr std::int32_t kMinSexLabVersion = 16200;  // SexLabUtil.GetVersion() of SexLab 1.62
@@ -1111,6 +1112,9 @@ namespace SNCasual
             const bool targetBusy = SexLab::InAnyScene(target);
             if (walkerBusy && targetBusy) {
                 logger::info("Approach #{}: {} scene detected", ap.id, SexLab::InOStim(walker) ? "OStim" : "SexLab");
+                if (SexLab::InOStim(walker)) {
+                    SexLab::NoteOStimSceneType(ap.id, walker);
+                }
                 return end(true, "a scene started");
             }
             if (walkerBusy || targetBusy) {
@@ -1183,6 +1187,29 @@ namespace SNCasual
                     ap.lockSeen = true;
                     ap.lockLostAt = -1.0;
                     return false;
+                }
+                // OStimNet asks the LLM before it starts a scene. Accepted: keep waiting for the scene (a confirmation box or
+                // the start can take a while). Declined: a "no", like a refusal in conversation.
+                if (SexLab::OStimNetLoaded()) {
+                    std::int32_t eval = 0;
+                    for (auto* a : { walker, target }) {
+                        const auto r = SexLab::OStimNetEvaluation(a->GetFormID(), ap.promptedAt);
+                        eval = r == 2 ? 2 : std::max(eval, r);
+                    }
+                    if (eval == 2) {
+                        logger::info("Approach #{}: OStimNet's evaluation declined the scene", ap.id);
+                        return end(false, "no scene followed");
+                    }
+                    if (eval == 1) {
+                        if (ap.ostimAcceptedAt < 0.0) {
+                            ap.ostimAcceptedAt = _clock;
+                            logger::info("Approach #{}: OStimNet accepted; waiting for its scene", ap.id);
+                        }
+                        if (_clock - ap.ostimAcceptedAt > kOStimNetStartSeconds) {
+                            return end(false, "scene failed to start");
+                        }
+                        return false;
+                    }
                 }
                 if (ap.lockSeen) {
                     if (ap.lockLostAt < 0.0) {
@@ -1523,6 +1550,7 @@ namespace SNCasual
         out["pairBars"] = std::move(bars);
         out["approachStats"] = { { "started", _stats.started }, { "scenes", _stats.scenes }, { "notArrived", _stats.notArrived },
             { "noScene", _stats.noScene }, { "other", _stats.other }, { "neverSpoke", _stats.neverSpoke }, { "inProgress", _approaches.size() } };
+        out["ostimSceneTypes"] = SexLab::OStimSceneTypes();
         json places = json::array();
         for (const auto& [name, p] : _statsByPlace) {
             places.push_back({ { "place", name }, { "finished", p.finished }, { "scenes", p.scenes }, { "noScene", p.noScene }, { "notArrived", p.notArrived }, { "other", p.other }, { "neverSpoke", p.neverSpoke } });

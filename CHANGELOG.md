@@ -9,6 +9,10 @@
   want more conversation before a scene.
 - **Private places** (Classic, optional, off by default): NPC-only scenes walk to a free bed or a quieter spot
   first. With a follower, the spot stays close to the player so follower frameworks do not teleport them back.
+- **OStimNet** (optional): when its LLM evaluation accepts a scene, an approach waits up to 2 more minutes for
+  it to start; a declined evaluation counts as a "no". The log and debug stats name the OStim scene type (sex,
+  hug/kiss or dance); any OStim scene with both of them still counts as success.
+- **OStim** is no longer marked experimental: players confirmed it works.
 
 ## 0.9.1-beta (2026-12-16)
 
