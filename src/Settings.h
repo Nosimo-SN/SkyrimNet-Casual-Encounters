@@ -135,6 +135,11 @@ namespace SNCasual
         bool skipInns{ false };
         bool skipCastles{ false };  // palaces and Jarls' keeps (LocTypeCastle); temples are on the blacklist by default
         bool pauseNearChildren{ true };  // start nothing while a child is within the scan radius
+        // Classic: walk the pair or group to a free bed or a quieter spot before the scene (needs SkyrimNet's walk package).
+        bool privatePlaces{ false };
+        float privateRadius{ 3000.0f };          // how far to look from the initiator
+        float privateFollowerRadius{ 1500.0f };  // with a follower: the spot stays this close to the player (follower frameworks teleport past ~2000)
+        float privateWalkTimeout{ 60.0f };       // real seconds; then the scene starts wherever they are
         // Phase 5 (stored now so profiles stay stable)
         bool calmBystanders{ true };
         float calmRadius{ 250.0f };
@@ -212,7 +217,7 @@ namespace SNCasual
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ParticipantSettings, maxParticipants, groupChance, allowPlayer, askPlayerFirst, allowFollowers, followersPlayerOnly, allowEnemies, followersOnly, includeElders, minRelationshipRank, relationshipChanceBonus, requireLineOfSight, skipQuestBusy, skipBards, skipSeverActionsDuty, skippedQuests)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RelationshipSettings, playerGainEnabled, useSlen, gainChance, showNotifications, npcBondsEnabled, npcBondsWriteVanilla, npcBondMax, uniqueOnly)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FilterSettings, skipSameSex, noMultipleMales, femalesOnly, futaOnly, excludedRaces, excludedFactions, excludeEssential, creaturesAllowed, creatureArousal, noCreaturesWithMales, respectMarriage, respectOrientation, orientationExperiment, locationBlacklist)
-    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LocationSettings, scanRadius, preferBeds, bedRadius, limitBystanders, maxBystanders, skipCities, skipInns, skipCastles, pauseNearChildren, calmBystanders, calmRadius, calmDuration)
+    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LocationSettings, scanRadius, preferBeds, bedRadius, limitBystanders, maxBystanders, skipCities, skipInns, skipCastles, pauseNearChildren, privatePlaces, privateRadius, privateFollowerRadius, privateWalkTimeout, calmBystanders, calmRadius, calmDuration)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AISettings, classicEvents, maxLlmCallsPerMinute, approachTimeout, arrivalDistance, watchSeconds, retryHoldSeconds, groupAwarenessText, groupPromptText, nudgeSpeaks, nudgeText, flirtyApproach, flirtyWatchSeconds, flirtyAwarenessText, flirtyOpenText, flirtyEarlyText, flirtyEarlySpeaks, flirtyLateText, flirtyLateSpeaks, declineCooldownMinutes, desperationMax, chancePerLevel, pairBarHours, desperateLessPicky, desperationDecayHours, classicText, soloText, soloRejectedText, awarenessText, promptText)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EffectSettings, sexlabVoiceForSolo, notifications, sceneToasts, toastSeconds, popupX, popupY)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DebugSettings, logLevel)

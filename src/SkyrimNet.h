@@ -33,6 +33,7 @@ namespace SNCasual::SkyrimNet
     // The walk-over: SkyrimNet's own conversation package (TalkToNPC, or TalkToPlayer), aimed at
     // a_target through SkyrimNet's dialogue-target linked ref. Kept behind these two calls so
     // another travel system can replace it.
-    bool StartApproach(RE::Actor* a_walker, RE::Actor* a_target);
-    void EndApproach(RE::Actor* a_walker, RE::Actor* a_target);
+    // a_target may be any reference (a bed or marker for a private spot); TalkToNPC walks to it.
+    bool StartApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target);
+    void EndApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target);
 }

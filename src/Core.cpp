@@ -135,7 +135,7 @@ namespace SNCasual
             // but the walk target linked ref is saved with the NPC. Undo both.
             for (const auto& [walkerId, targetId] : _staleWalks) {
                 if (auto* walker = RE::TESForm::LookupByID<RE::Actor>(walkerId)) {
-                    SkyrimNet::EndApproach(walker, RE::TESForm::LookupByID<RE::Actor>(targetId));
+                    SkyrimNet::EndApproach(walker, RE::TESForm::LookupByID<RE::TESObjectREFR>(targetId));
                     logger::info("Cleaned up {}'s walk-over from the loaded save", NameOf(walker));
                 }
             }
@@ -179,6 +179,11 @@ namespace SNCasual
         if (_consent && std::ranges::find(_consent->actors, a_id) != _consent->actors.end()) {
             return true;
         }
+        for (const auto& w : _privateWalks) {
+            if (std::ranges::find(w.actors, a_id) != w.actors.end()) {
+                return true;
+            }
+        }
         const auto it = _cooldownUntil.find(a_id);
         return it != _cooldownUntil.end() && it->second > NowHours();
     }
@@ -201,6 +206,7 @@ namespace SNCasual
         ConfigUI::Get().HideIfOrphaned();
         CheckEncounters();
         CheckApproaches();
+        CheckPrivateWalks();
         if (!_requirementsChecked && _clock - _readyAt >= 10.0) {
             CheckRequirements();  // SexLab answers through Papyrus, so give it a few seconds
         }
@@ -382,7 +388,7 @@ namespace SNCasual
             used += e.solo == a_solo ? 1 : 0;
         }
         if (!a_solo) {
-            used += _approaches.size() + (_consent ? 1 : 0);
+            used += _approaches.size() + _privateWalks.size() + (_consent ? 1 : 0);
         }
         if (used >= cap) {
             return 0;
@@ -529,6 +535,9 @@ namespace SNCasual
             ConfigUI::Get().AskConsent(c.id, JoinNames(npcs) + (npcs.size() == 1 ? " wants" : " want") + " you, right here and now. Go along with it?");
             return true;
         }
+        if (!a_group.solo && !withPlayer && StartPrivateWalk(actors, a_group.preferBed)) {
+            return true;
+        }
         return StartFrameworkScene(actors, a_group.solo, a_group.preferBed);
     }
 
@@ -602,6 +611,104 @@ namespace SNCasual
         logger::info("Requested scene #{} ({}, {}): {}{}", requestId, ostim ? "OStim" : "SexLab",
             a_solo ? "solo" : "group", JoinNames(actors), withPlayer ? " [includes player]" : "");
         return true;
+    }
+
+    bool Core::StartPrivateWalk(const std::vector<RE::Actor*>& a_actors, bool a_preferBed)
+    {
+        const auto& l = Settings::Get().location;
+        if (!l.privatePlaces || a_actors.size() < 2) {
+            return false;
+        }
+        if (!SkyrimNet::Available()) {
+            logger::debug("Private place: SkyrimNet's walk package is not available; starting where they are");
+            return false;
+        }
+        for (auto* a : a_actors) {
+            const auto* state = a->AsActorState();
+            const auto sit = state ? state->GetSitSleepState() : RE::SIT_SLEEP_STATE::kNormal;
+            if (sit != RE::SIT_SLEEP_STATE::kNormal) {
+                // SkyrimNet's TalkToNPC waits while its actor sits, so a seated NPC would never walk.
+                logger::info("Private place: {} is seated; the scene starts where they are", NameOf(a));
+                return false;
+            }
+        }
+        const auto spot = Scanner::FindPrivateSpot(a_actors);
+        if (!spot.ref) {
+            logger::info("Private place for {}: {}; starting where they are", JoinNames(a_actors), spot.why);
+            return false;
+        }
+        PrivateWalk walk;
+        walk.id = _nextRequest++;
+        walk.spot = spot.ref->GetFormID();
+        walk.bed = spot.bed;
+        walk.preferBed = a_preferBed;
+        walk.startedAt = _clock;
+        for (auto* a : a_actors) {
+            walk.actors.push_back(a->GetFormID());
+        }
+        for (auto* a : a_actors) {
+            if (!SkyrimNet::StartApproach(a, spot.ref)) {
+                logger::warn("Private place: could not give {} the walk package; starting where they are", NameOf(a));
+                StopPrivateWalk(walk);
+                return false;
+            }
+        }
+        _privateWalks.push_back(std::move(walk));
+        _lastLaunchAt = _clock;
+        logger::info("Private walk #{}: {} head for {} {:08X} {:.0f} units away ({} nearby there, {} here)", _privateWalks.back().id,
+            JoinNames(a_actors), spot.bed ? "a bed" : "a quieter spot", spot.ref->GetFormID(), spot.distance, spot.bystanders, spot.here);
+        return true;
+    }
+
+    void Core::StopPrivateWalk(const PrivateWalk& a_walk)
+    {
+        auto* spot = RE::TESForm::LookupByID<RE::TESObjectREFR>(a_walk.spot);
+        for (auto id : a_walk.actors) {
+            if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id)) {
+                SkyrimNet::EndApproach(a, spot);
+            }
+        }
+    }
+
+    void Core::CheckPrivateWalks()
+    {
+        constexpr float kArrived = 250.0f;
+        const auto timeout = Settings::Get().location.privateWalkTimeout;
+        std::vector<PrivateWalk> done;
+        std::erase_if(_privateWalks, [&](const PrivateWalk& w) {
+            std::vector<RE::Actor*> actors;
+            for (auto id : w.actors) {
+                auto* a = Loaded(id);
+                if (!a || a->IsDead() || a->IsInCombat() || SexLab::InAnyScene(a)) {
+                    logger::info("Private walk #{}: called off ({} is gone, fighting or in another scene)", w.id,
+                        a ? NameOf(a) : "someone");
+                    StopPrivateWalk(w);
+                    return true;
+                }
+                actors.push_back(a);
+            }
+            auto* spot = RE::TESForm::LookupByID<RE::TESObjectREFR>(w.spot);
+            const bool arrived = spot && std::ranges::all_of(actors, [&](RE::Actor* a) { return a->GetPosition().GetDistance(spot->GetPosition()) <= kArrived; });
+            if (!arrived && spot && _clock - w.startedAt < timeout) {
+                return false;
+            }
+            StopPrivateWalk(w);
+            logger::info("Private walk #{}: {}", w.id, arrived ? "arrived" : "took too long; starting where they are");
+            done.push_back(w);
+            return true;
+        });
+        for (const auto& w : done) {
+            std::vector<RE::Actor*> actors;
+            for (auto id : w.actors) {
+                actors.push_back(Loaded(id));
+            }
+            const bool arrived = std::ranges::all_of(actors, [&](RE::Actor* a) {
+                auto* spot = RE::TESForm::LookupByID<RE::TESObjectREFR>(w.spot);
+                return spot && a->GetPosition().GetDistance(spot->GetPosition()) <= kArrived;
+            });
+            // At a bed, ask SexLab for a bed (it picks the nearest one, the one they walked to).
+            StartFrameworkScene(actors, false, arrived ? (w.bed || w.preferBed) : w.preferBed);
+        }
     }
 
     void Core::OnSceneResult(std::int32_t a_requestId, std::int32_t a_threadId)
@@ -1253,7 +1360,7 @@ namespace SNCasual
     {
         for (const auto& [moverId, destId] : a_approach.Walks()) {
             if (auto* mover = RE::TESForm::LookupByID<RE::Actor>(moverId)) {
-                SkyrimNet::EndApproach(mover, RE::TESForm::LookupByID<RE::Actor>(destId));
+                SkyrimNet::EndApproach(mover, RE::TESForm::LookupByID<RE::TESObjectREFR>(destId));
             }
         }
     }
@@ -1505,6 +1612,11 @@ namespace SNCasual
             const auto w = ap.Walks();
             walks.insert(walks.end(), w.begin(), w.end());
         }
+        for (const auto& pw : _privateWalks) {
+            for (auto id : pw.actors) {
+                walks.emplace_back(id, pw.spot);
+            }
+        }
         a_intfc->WriteRecordData(static_cast<std::uint32_t>(walks.size()));
         for (const auto& [mover, dest] : walks) {
             a_intfc->WriteRecordData(mover);
@@ -1604,6 +1716,7 @@ namespace SNCasual
     {
         _encounters.clear();
         _approaches.clear();  // SkyrimNet's package rows are not saved (isPersistent false)
+        _privateWalks.clear();
         _staleWalks.clear();  // filled again by LoadWalks when the save has some
         _childPaused = false;
         _rejections.clear();

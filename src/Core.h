@@ -104,6 +104,17 @@ namespace SNCasual
             std::string place;  // location (or cell) name where it started
         };
 
+        // Classic private place: the NPCs walk to a quieter spot, then the scene starts there.
+        struct PrivateWalk
+        {
+            std::uint32_t id{ 0 };
+            std::vector<RE::FormID> actors;
+            RE::FormID spot{ 0 };
+            bool bed{ false };
+            bool preferBed{ false };  // the group's own setting, for a start where they stand
+            double startedAt{ 0.0 };
+        };
+
         Core() = default;
 
         void Tick();
@@ -114,6 +125,10 @@ namespace SNCasual
         bool Launch(const Group& a_group);
         // Hands the actors to SexLab or OStim (Classic); false if the request could not be sent.
         bool StartFrameworkScene(const std::vector<RE::Actor*>& a_actors, bool a_solo, bool a_preferBed);
+        // Classic: sends the NPCs to a private spot first when the setting allows; false = start where they are.
+        bool StartPrivateWalk(const std::vector<RE::Actor*>& a_actors, bool a_preferBed);
+        void CheckPrivateWalks();
+        static void StopPrivateWalk(const PrivateWalk& a_walk);
         // Load-time check of the required mods; popup once per session when something is wrong.
         void CheckRequirements();
         // Why new encounters may not start right now ("" if they may): time window, combat.
@@ -142,6 +157,7 @@ namespace SNCasual
 
         std::vector<Encounter> _encounters;
         std::vector<Approach> _approaches;
+        std::vector<PrivateWalk> _privateWalks;
         std::deque<double> _llmCalls;
         std::vector<std::pair<RE::FormID, RE::FormID>> _staleWalks;
         struct Rejection

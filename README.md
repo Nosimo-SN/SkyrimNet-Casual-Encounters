@@ -75,6 +75,13 @@ and there are two nudges instead of one: a flirt a quarter of the way through (a
 and a clear proposition three quarters through (narration by default). Each has its own text and
 narration switch on the AI tab.
 
+**Private places** (*Classic: go somewhere private*, Location tab, off by default): before a Classic
+NPC-only scene, the NPCs walk to a free bed or a spot with fewer people around (by furniture or an idle
+marker) and the scene starts there. It uses SkyrimNet's walk package, so it needs SkyrimNet. With a
+follower in the group the spot stays within 1500 units of you (*private place radius with a follower*), so
+follower frameworks that teleport companions back at around 2000 units leave them alone. If nowhere
+quieter is close, someone is seated, or the walk takes over a minute, the scene starts where they are.
+
 **Groups**: *Max participants* above 2 lets a pairing grow. Each extra member who qualifies joins
 on a *Group chance* roll. Everyone in a group must like and see each other. AI-driven groups stop
 at three (the most SkyrimNet SexLab's actions take); the initiator and the third walk to the partner.
@@ -108,7 +115,7 @@ scenes too). *Experiment when desperate* lets a very desperate NPC pair outside 
 | Participants | Group size and chance, player and followers, *Ask me first*, elders, relationship rank, line of sight, quest-busy NPCs, bards, SeverActions guards and travelers |
 | Relationships | Whether partners grow closer (to you and to each other), SLEN, notifications |
 | Filters | Gender rules, essential NPCs, races, factions, marriages, orientation, creatures, children |
-| Location | Scan radius, beds, bystanders, location blacklist and the town / inn / castle switches |
+| Location | Scan radius, beds, bystanders, Classic private places, location blacklist and the town / inn / castle switches |
 | AI (SkyrimNet) | Every text sent to SkyrimNet (editable; empty turns a note off), approach timing, nudges, rejections and AI-driven desperation, prompt budget |
 | Effects | SexLab voice for desperation, notifications, the scene popup |
 | Debug | Log level |

@@ -38,6 +38,17 @@ namespace SNCasual
         [[nodiscard]] json ToJson() const;
     };
 
+    // A quieter place for a Classic scene: a free bed, else a spot by furniture or an idle marker.
+    struct PrivateSpot
+    {
+        RE::TESObjectREFR* ref{ nullptr };
+        bool bed{ false };
+        std::int32_t bystanders{ 0 };  // other NPCs (and the player) near the spot
+        std::int32_t here{ 0 };        // the same count where the initiator stands
+        float distance{ 0.0f };        // from the initiator
+        std::string why;               // when there is no spot: why not
+    };
+
     class Scanner
     {
     public:
@@ -52,6 +63,11 @@ namespace SNCasual
 
         // A living, loaded child within a_radius of a_center, or nullptr.
         static RE::Actor* FindChild(const RE::NiPoint3& a_center, float a_radius);
+
+        // A spot with fewer people around than where a_actors stand (they are not counted), within reach:
+        // privateRadius of the first actor, and with a follower in the group, privateFollowerRadius of the player.
+        // In an interior, only the same cell. ref is nullptr when there is none (why says so).
+        static PrivateSpot FindPrivateSpot(const std::vector<RE::Actor*>& a_actors);
 
         // True if the location rules forbid scenes where a_actor stands.
         static bool LocationBlocked(RE::Actor* a_actor);

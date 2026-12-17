@@ -244,7 +244,7 @@ namespace SNCasual::SkyrimNet
         return Register("direct_narration", a_text, a_speaker, a_target, a_audience);
     }
 
-    bool StartApproach(RE::Actor* a_walker, RE::Actor* a_target)
+    bool StartApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target)
     {
         if (!g_available || !g_dialogueTarget || !a_walker || !a_target) {
             return false;
@@ -263,7 +263,7 @@ namespace SNCasual::SkyrimNet
                 RE::BSFixedString{ kOwner }, RE::BSFixedString{ "SNCasual approach" }, false));
     }
 
-    void EndApproach(RE::Actor* a_walker, RE::Actor* a_target)
+    void EndApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target)
     {
         if (!g_available || !a_walker) {
             return;

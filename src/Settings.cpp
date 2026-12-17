@@ -103,6 +103,9 @@ namespace SNCasual
         ClampValue(l.scanRadius, 256.0f, 8192.0f);
         ClampValue(l.bedRadius, 0.0f, 4096.0f);
         ClampValue(l.maxBystanders, 0, 20);
+        ClampValue(l.privateRadius, 500.0f, 8000.0f);
+        ClampValue(l.privateFollowerRadius, 300.0f, 1900.0f);
+        ClampValue(l.privateWalkTimeout, 15.0f, 180.0f);
         ClampValue(l.calmRadius, 0.0f, 2048.0f);
         ClampValue(l.calmDuration, 0.0f, 600.0f);
 

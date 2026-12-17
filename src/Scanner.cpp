@@ -231,6 +231,110 @@ namespace SNCasual
         return count;
     }
 
+    PrivateSpot Scanner::FindPrivateSpot(const std::vector<RE::Actor*>& a_actors)
+    {
+        constexpr float kPrivacyRadius = 1000.0f;  // who counts as nearby
+        constexpr float kMinMove = 300.0f;         // closer than this is not worth a walk
+        constexpr std::size_t kMaxCandidates = 600;
+        PrivateSpot best;
+        const auto& l = Settings::Get().location;
+        auto* initiator = a_actors.empty() ? nullptr : a_actors.front();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* tes = RE::TES::GetSingleton();
+        auto* cell = initiator ? initiator->GetParentCell() : nullptr;
+        if (!initiator || !player || !tes || !cell) {
+            best.why = "no initiator or cell";
+            return best;
+        }
+        const auto center = initiator->GetPosition();
+        best.here = CountBystanders(center, kPrivacyRadius, a_actors);
+        if (best.here == 0) {
+            best.why = "nobody else nearby already";
+            return best;
+        }
+        const bool interior = cell->IsInteriorCell();
+        const bool withFollower = std::ranges::any_of(a_actors, [](RE::Actor* a) { return a->IsPlayerTeammate(); });
+        const auto playerPos = player->GetPosition();
+        float radius = l.privateRadius;
+        if (withFollower) {
+            // The spot must stay within privateFollowerRadius of the player; it can be no farther from the initiator
+            // than that plus the distance between them.
+            radius = std::min(radius, l.privateFollowerRadius + center.GetDistance(playerPos));
+        }
+
+        // Furniture someone is using right now.
+        std::vector<RE::TESObjectREFR*> occupied;
+        if (auto* lists = RE::ProcessLists::GetSingleton()) {
+            for (auto& handle : lists->highActorHandles) {
+                auto ptr = handle.get();
+                if (auto* a = ptr.get()) {
+                    if (auto f = a->GetOccupiedFurniture().get()) {
+                        occupied.push_back(f.get());
+                    }
+                }
+            }
+        }
+        if (auto f = player->GetOccupiedFurniture().get()) {
+            occupied.push_back(f.get());
+        }
+
+        std::size_t seen = 0;
+        float bestKey = std::numeric_limits<float>::max();
+        tes->ForEachReferenceInRange(initiator, radius, [&](RE::TESObjectREFR* a_ref) {
+            if (++seen > kMaxCandidates * 20) {
+                return RE::BSContainer::ForEachResult::kStop;
+            }
+            if (!a_ref || a_ref->IsDisabled() || a_ref->IsDeleted() || !a_ref->Is3DLoaded()) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            auto* base = a_ref->GetBaseObject();
+            if (!base) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            bool bed = false;
+            if (auto* furn = base->As<RE::TESFurniture>()) {
+                bed = furn->furnFlags.any(RE::TESFurniture::ActiveMarker::kCanSleep);
+            } else if (!base->Is(RE::FormType::IdleMarker)) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            if (std::ranges::find(occupied, a_ref) != occupied.end()) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            const auto pos = a_ref->GetPosition();
+            const float distance = pos.GetDistance(center);
+            if (distance < kMinMove) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            if (interior ? a_ref->GetParentCell() != cell : a_ref->GetParentCell() && a_ref->GetParentCell()->IsInteriorCell()) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            if (withFollower && pos.GetDistance(playerPos) > l.privateFollowerRadius) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            if (std::abs(pos.z - center.z) > 600.0f) {
+                return RE::BSContainer::ForEachResult::kContinue;  // another floor or a rooftop: often no way up
+            }
+            const auto count = CountBystanders(pos, kPrivacyRadius, a_actors);
+            if (count >= best.here) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            // Fewest people first; then a bed (when beds are preferred); then the shorter walk.
+            const float key = static_cast<float>(count) * 1.0e6f + ((bed && l.preferBeds) ? 0.0f : 1.0e5f) + distance;
+            if (key < bestKey) {
+                bestKey = key;
+                best.ref = a_ref;
+                best.bed = bed;
+                best.bystanders = count;
+                best.distance = distance;
+            }
+            return RE::BSContainer::ForEachResult::kContinue;
+        });
+        if (!best.ref) {
+            best.why = std::format("no quieter spot within {:.0f} units{}", radius, withFollower ? " (a follower keeps it close to the player)" : "");
+        }
+        return best;
+    }
+
     bool Scanner::LocationBlocked(RE::Actor* a_actor)
     {
         const auto& l = Settings::Get().location;

@@ -7,6 +7,8 @@
 - **Flirty approach** (AI-driven, optional, off by default): opens with small talk, then a flirt push a
   quarter through the wait and a proposition three quarters through, with a 5-minute wait. For players who
   want more conversation before a scene.
+- **Private places** (Classic, optional, off by default): NPC-only scenes walk to a free bed or a quieter spot
+  first. With a follower, the spot stays close to the player so follower frameworks do not teleport them back.
 
 ## 0.9.1-beta (2026-12-16)
 
