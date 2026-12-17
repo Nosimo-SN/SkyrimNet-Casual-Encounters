@@ -80,8 +80,9 @@ namespace SNCasual
         std::int32_t minRelationshipRank{ 0 };  // -4..4
         float relationshipChanceBonus{ 5.0f };  // % added to the base chance per relationship rank above 0
         bool requireLineOfSight{ true };        // partners must see each other
-        bool skipQuestBusy{ true };
-        bool skipBards{ true };                 // inn and court bards (BardSingerFaction)             // skip actors in a scene or on a story-quest AI package
+        bool skipQuestBusy{ true };             // skip actors in a scene or on a story-quest AI package
+        bool skipBards{ true };                 // inn and court bards (BardSingerFaction)
+        bool skipSeverActionsDuty{ true };      // NPCs guarding someone or traveling for SeverActions
         std::vector<std::string> skippedQuests{};  // quest editor IDs or "Plugin.esp|0x123456": always skip their actors
     };
 
@@ -198,7 +199,7 @@ namespace SNCasual
 
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GeneralSettings, enabled, mode, framework, arousalSource, pollingInterval, cooldownMinutes, maxActiveScenes, maxSoloScenes, arrivalDelaySeconds, pauseInCombat, timeWindowEnabled, timeWindowStart, timeWindowEnd, sceneStartDelay, sceneTimeoutMinutes, hotkeyOpenSettings, hotkeyToggleMod)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ArousalSettings, minNpcArousal, minPlayerArousal, baseChance, drivenCrazy, drivenCrazyChance, soloCheckInterval, desperationMultiplier, desperationMax, gainPerGameHour, witnessBoost, afterScene)
-    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ParticipantSettings, maxParticipants, groupChance, allowPlayer, askPlayerFirst, allowFollowers, followersPlayerOnly, allowEnemies, followersOnly, includeElders, minRelationshipRank, relationshipChanceBonus, requireLineOfSight, skipQuestBusy, skipBards, skippedQuests)
+    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ParticipantSettings, maxParticipants, groupChance, allowPlayer, askPlayerFirst, allowFollowers, followersPlayerOnly, allowEnemies, followersOnly, includeElders, minRelationshipRank, relationshipChanceBonus, requireLineOfSight, skipQuestBusy, skipBards, skipSeverActionsDuty, skippedQuests)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RelationshipSettings, playerGainEnabled, useSlen, gainChance, showNotifications, npcBondsEnabled, npcBondsWriteVanilla, npcBondMax, uniqueOnly)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FilterSettings, skipSameSex, noMultipleMales, femalesOnly, futaOnly, excludedRaces, excludedFactions, excludeEssential, creaturesAllowed, creatureArousal, noCreaturesWithMales, respectMarriage, respectOrientation, orientationExperiment, locationBlacklist)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LocationSettings, scanRadius, preferBeds, bedRadius, limitBystanders, maxBystanders, skipCities, skipInns, skipCastles, pauseNearChildren, calmBystanders, calmRadius, calmDuration)

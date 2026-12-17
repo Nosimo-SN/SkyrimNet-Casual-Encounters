@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.9.1-beta (unreleased)
+## 0.9.2-beta (unreleased)
+
+- **SeverActions:** NPCs who are guarding someone or on a journey for SeverActions are left out, so an
+  approach does not pull them away. On by default: *Skip SeverActions guards and travelers* under Participants.
+
+## 0.9.1-beta (2026-12-16)
 
 - **Skyrim 1.7.104 support.** SNCasual now reads the new Address Library format that Skyrim 1.7.99
   and newer use. 0.9.0 stopped at startup there with "failed to open address library file".

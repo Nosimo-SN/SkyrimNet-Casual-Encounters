@@ -99,7 +99,7 @@ scenes too). *Experiment when desperate* lets a very desperate NPC pair outside 
 | --- | --- |
 | General | On/off, mode (AI-driven or Classic), scene framework, arousal source, polling interval, cooldowns, scene caps, settle-in delay, combat pause, time-of-day window, hotkeys |
 | Arousal | Minimum NPC and player arousal, chance per poll, "driven crazy" while you are in a scene, Classic desperation, built-in arousal rates |
-| Participants | Group size and chance, player and followers, *Ask me first*, elders, relationship rank, line of sight, quest-busy NPCs, bards |
+| Participants | Group size and chance, player and followers, *Ask me first*, elders, relationship rank, line of sight, quest-busy NPCs, bards, SeverActions guards and travelers |
 | Relationships | Whether partners grow closer (to you and to each other), SLEN, notifications |
 | Filters | Gender rules, essential NPCs, races, factions, marriages, orientation, creatures, children |
 | Location | Scan radius, beds, bystanders, location blacklist and the town / inn / castle switches |

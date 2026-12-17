@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg/master/scripts/vcpkg.schema.json",
   "name": "sncasual",
-  "version-semver": "0.9.1",
+  "version-semver": "0.9.2",
   "description": "SkyrimNet Casual Encounters SKSE plugin",
   "dependencies": [
     "directxmath",

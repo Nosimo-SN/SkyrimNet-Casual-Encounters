@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(
     SNCasual
-    VERSION 0.9.1
+    VERSION 0.9.2
     DESCRIPTION "SkyrimNet Casual Encounters"
     LANGUAGES CXX)
 

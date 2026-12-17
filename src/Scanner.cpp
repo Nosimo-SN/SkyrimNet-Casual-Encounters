@@ -120,6 +120,27 @@ namespace SNCasual
             return nullptr;
         }
 
+        // True while the actor fills an alias of one of these quests, or runs a package one of them owns.
+        bool HeldByQuest(RE::Actor* a_actor, const std::vector<RE::TESQuest*>& a_quests)
+        {
+            if (a_quests.empty()) {
+                return false;
+            }
+            auto listed = [&](const RE::TESQuest* a_quest) {
+                return a_quest && std::find(a_quests.begin(), a_quests.end(), a_quest) != a_quests.end();
+            };
+            if (const auto* package = a_actor->GetCurrentPackage(); package && listed(package->ownerQuest)) {
+                return true;
+            }
+            const auto* held = a_actor->extraList.GetByType<RE::ExtraAliasInstanceArray>();
+            if (!held) {
+                return false;
+            }
+            const RE::BSReadLockGuard lock(held->lock);
+            return std::any_of(held->aliases.begin(), held->aliases.end(),
+                [&](const RE::BGSRefAliasInstanceData* a_data) { return a_data && listed(a_data->quest); });
+        }
+
         bool InExcludedFaction(RE::Actor* a_actor, const std::vector<RE::TESFaction*>& a_factions)
         {
             for (auto* f : a_factions) {
@@ -303,6 +324,16 @@ namespace SNCasual
             }
         }
 
+        // SeverActions seats guards and travelers in quest aliases, which our walk-over package would outrank.
+        std::vector<RE::TESQuest*> dutyQuests;
+        if (s.participants.skipSeverActionsDuty) {
+            for (const char* ref : { "SeverActions.esp|0x16A78E", "SeverActions.esp|0x16AC00" }) {  // GuardQuest, TravelQuest
+                if (auto* q = ResolveQuest(ref)) {
+                    dutyQuests.push_back(q);
+                }
+            }
+        }
+
         auto consider = [&](RE::Actor* a) {
             if (!a) {
                 return;
@@ -375,6 +406,10 @@ namespace SNCasual
                     Exclude(report, "busy with a SkyrimNet action", a);
                     return;
                 }
+            }
+            if (!isPlayer && HeldByQuest(a, dutyQuests)) {
+                Exclude(report, "guarding or traveling for SeverActions", a);
+                return;
             }
             // Inn and court bards: SkyrimNet's songs play as an animation, not a scene, so the
             // quest check cannot see a performance. Bards on duty sit encounters out.
