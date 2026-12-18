@@ -121,6 +121,9 @@ namespace SNCasual::SkyrimNet
                     } else {
                         g_audioPlaying.erase(speaker);
                         g_lastAudioEnd = now;
+                        if (speaker) {
+                            g_lastLine[speaker] = now;  // "quiet for N seconds" counts from the end of the line, not its start
+                        }
                     }
                 }
                 logger::debug("{} for {:08X}", name, speaker);

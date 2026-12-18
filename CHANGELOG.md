@@ -12,7 +12,8 @@
   higher package priority and go back to it afterwards (*Include SeverActions NPCs at home or relaxing*, on by
   default). Work, guard, travel, wait, arrest and furniture orders are never overridden.
 - **Political Letters** (soft dependency): envoys, delegation guards and anyone on one of its packages are left out.
-- **Flirty stall rescue** now only needs the pair itself to be quiet for 30 seconds, not the whole room.
+- **Flirty stall rescue** now only needs the pair itself to be quiet for 30 seconds, not the whole room, and
+  counts the quiet from the end of their last line (it counted from the start, so long lines set pushes off early).
 - **Arrival:** NPC pairs count as arrived within 280 units. SkyrimNet's walk package stops at 256, so pairs that
   stopped at about 240 used to time out with "did not arrive in time".
 - **Poll now** (Debug tab) always shows a popup: what started, or why nothing did.
