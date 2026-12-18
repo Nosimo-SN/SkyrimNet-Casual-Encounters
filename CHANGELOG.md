@@ -20,7 +20,7 @@
 - **SeverActions:** NPCs who are guarding someone or on a journey for SeverActions are left out, so an
   approach does not pull them away. On by default: *Skip SeverActions guards and travelers* under Participants.
 - **Flirty approach** (AI-driven, optional, off by default): opens with small talk, then a flirt push a
-  quarter through the wait and a proposition three quarters through, with a 5-minute wait. For players who
+  quarter through the wait and a proposition three quarters through, with a 4-minute wait. For players who
   want more conversation before a scene. Both pushes are spoken by default, and if the pair goes quiet for
   30 seconds the next push comes early.
 - **Private places** (Classic, optional, off by default): NPC-only scenes walk to a free bed or a quieter spot

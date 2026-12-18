@@ -70,7 +70,7 @@ move: a quiet event by default, or narration the initiator speaks to with *Nudge
 starts" option covers your consent in this mode.
 
 **Flirty approach** (*AI-driven: flirty approach*, off by default): for more conversation before sex.
-The initiator opens with small talk instead, the wait is 5 minutes (*AI-driven: flirty wait for a scene*),
+The initiator opens with small talk instead, the wait is 4 minutes (*AI-driven: flirty wait for a scene*),
 and there are two nudges instead of one: a flirt a quarter of the way through and a clear proposition three quarters through, both spoken
 (narration) by default. Each has its own text and narration switch on the AI tab. If the pair goes
 quiet for 30 seconds while a push is still to come, it comes early, spoken, so a stalled or

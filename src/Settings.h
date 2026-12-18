@@ -177,7 +177,7 @@ namespace SNCasual
         // Flirty approach (optional): a longer wait that opens with small talk and warms up in two pushes.
         // In a group, {partner} in these texts stands for the partner and the others.
         bool flirtyApproach{ false };
-        float flirtyWatchSeconds{ 300.0f };    // replaces watchSeconds while flirty is on
+        float flirtyWatchSeconds{ 240.0f };    // replaces watchSeconds while flirty is on
         std::string flirtyAwarenessText{ "{initiator} is drawn to {partner} and would like to get to know them better." };
         std::string flirtyOpenText{ "{initiator} walks up to {partner} and strikes up a friendly conversation." };
         std::string flirtyEarlyText{ "{initiator} lets the conversation turn flirtatious: a compliment, a lingering look, a little teasing." };  // a quarter through the wait
