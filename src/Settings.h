@@ -83,6 +83,8 @@ namespace SNCasual
         bool skipQuestBusy{ true };             // skip actors in a scene or on a story-quest AI package
         bool skipBards{ true };                 // inn and court bards (BardSingerFaction)
         bool skipSeverActionsDuty{ true };      // NPCs guarding someone or traveling for SeverActions
+        bool includeSeverActionsLeisure{ true };  // walk NPCs off SeverActions' home/relax sandboxes (higher priority)
+        bool skipDelegations{ true };           // Political Letters (PoliticalLetters.esp) diplomatic delegations
         std::vector<std::string> skippedQuests{};  // quest editor IDs or "Plugin.esp|0x123456": always skip their actors
     };
 
@@ -151,6 +153,7 @@ namespace SNCasual
     {
         bool classicEvents{ true };            // Classic: tell SkyrimNet about each scene SNCasual starts
         std::int32_t maxLlmCallsPerMinute{ 4 };  // AI-driven: prompts SNCasual sends (1..30)
+        std::int32_t maxApproaches{ 1 };       // AI-driven: approaches in progress at once (walk + talk, until scene/no/timeout)
         float approachTimeout{ 45.0f };        // real seconds to reach the partner
         float arrivalDistance{ 200.0f };       // game units that count as "arrived"
         float watchSeconds{ 180.0f };          // real seconds to wait for a scene after the prompt; nudgeText goes out halfway
@@ -214,11 +217,11 @@ namespace SNCasual
 
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GeneralSettings, enabled, mode, framework, arousalSource, pollingInterval, cooldownMinutes, maxActiveScenes, maxSoloScenes, arrivalDelaySeconds, pauseInCombat, timeWindowEnabled, timeWindowStart, timeWindowEnd, sceneStartDelay, sceneTimeoutMinutes, hotkeyOpenSettings, hotkeyToggleMod)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ArousalSettings, minNpcArousal, minPlayerArousal, baseChance, drivenCrazy, drivenCrazyChance, soloCheckInterval, desperationMultiplier, desperationMax, gainPerGameHour, witnessBoost, afterScene)
-    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ParticipantSettings, maxParticipants, groupChance, allowPlayer, askPlayerFirst, allowFollowers, followersPlayerOnly, allowEnemies, followersOnly, includeElders, minRelationshipRank, relationshipChanceBonus, requireLineOfSight, skipQuestBusy, skipBards, skipSeverActionsDuty, skippedQuests)
+    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ParticipantSettings, maxParticipants, groupChance, allowPlayer, askPlayerFirst, allowFollowers, followersPlayerOnly, allowEnemies, followersOnly, includeElders, minRelationshipRank, relationshipChanceBonus, requireLineOfSight, skipQuestBusy, skipBards, skipSeverActionsDuty, includeSeverActionsLeisure, skipDelegations, skippedQuests)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RelationshipSettings, playerGainEnabled, useSlen, gainChance, showNotifications, npcBondsEnabled, npcBondsWriteVanilla, npcBondMax, uniqueOnly)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FilterSettings, skipSameSex, noMultipleMales, femalesOnly, futaOnly, excludedRaces, excludedFactions, excludeEssential, creaturesAllowed, creatureArousal, noCreaturesWithMales, respectMarriage, respectOrientation, orientationExperiment, locationBlacklist)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LocationSettings, scanRadius, preferBeds, bedRadius, limitBystanders, maxBystanders, skipCities, skipInns, skipCastles, pauseNearChildren, privatePlaces, privateRadius, privateFollowerRadius, privateWalkTimeout, calmBystanders, calmRadius, calmDuration)
-    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AISettings, classicEvents, maxLlmCallsPerMinute, approachTimeout, arrivalDistance, watchSeconds, retryHoldSeconds, groupAwarenessText, groupPromptText, nudgeSpeaks, nudgeText, flirtyApproach, flirtyWatchSeconds, flirtyAwarenessText, flirtyOpenText, flirtyEarlyText, flirtyEarlySpeaks, flirtyLateText, flirtyLateSpeaks, declineCooldownMinutes, desperationMax, chancePerLevel, pairBarHours, desperateLessPicky, desperationDecayHours, classicText, soloText, soloRejectedText, awarenessText, promptText)
+    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AISettings, classicEvents, maxLlmCallsPerMinute, maxApproaches, approachTimeout, arrivalDistance, watchSeconds, retryHoldSeconds, groupAwarenessText, groupPromptText, nudgeSpeaks, nudgeText, flirtyApproach, flirtyWatchSeconds, flirtyAwarenessText, flirtyOpenText, flirtyEarlyText, flirtyEarlySpeaks, flirtyLateText, flirtyLateSpeaks, declineCooldownMinutes, desperationMax, chancePerLevel, pairBarHours, desperateLessPicky, desperationDecayHours, classicText, soloText, soloRejectedText, awarenessText, promptText)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EffectSettings, sexlabVoiceForSolo, notifications, sceneToasts, toastSeconds, popupX, popupY)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DebugSettings, logLevel)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SettingsData, schema, general, arousal, participants, relationships, filters, location, ai, effects, debug)

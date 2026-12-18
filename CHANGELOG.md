@@ -2,6 +2,17 @@
 
 ## 0.9.2-beta (unreleased)
 
+- **One approach at a time** (AI-driven): new setting *Max approaches at once*, default 1. A new approach
+  starts only after the current one ends in a scene, a "no" or a timeout, so two conversations no longer talk
+  over each other in SkyrimNet's queue. Classic scenes and solos are not affected.
+- **Walk check:** six seconds into an approach, if nobody is walking because another mod's package outranks
+  SNCasual's, the approach ends at once ("held by <package>", failed-approach reason `held:<package>`) instead
+  of waiting out the timeout. No desperation is added.
+- **SeverActions home and relax:** NPCs on a SeverActions home, relax or leisure sandbox are walked over at a
+  higher package priority and go back to it afterwards (*Include SeverActions NPCs at home or relaxing*, on by
+  default). Work, guard, travel, wait, arrest and furniture orders are never overridden.
+- **Political Letters** (soft dependency): envoys, delegation guards and anyone on one of its packages are left out.
+- **Flirty stall rescue** now only needs the pair itself to be quiet for 30 seconds, not the whole room.
 - **SeverActions:** NPCs who are guarding someone or on a journey for SeverActions are left out, so an
   approach does not pull them away. On by default: *Skip SeverActions guards and travelers* under Participants.
 - **Flirty approach** (AI-driven, optional, off by default): opens with small talk, then a flirt push a

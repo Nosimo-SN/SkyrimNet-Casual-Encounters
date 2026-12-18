@@ -154,7 +154,7 @@ SexLab adds its own hook events for the scenes SNCasual starts itself (Classic m
 
 Reasons: `refused` (prompted, spoke, no scene followed), `scene_failed` (SkyrimNet SexLab picked a sex action and claimed the actors, but no scene started; no desperation is added), `never_spoke` (never got a line in),
 `timeout` (did not arrive in time), `interrupted` (combat, a child came near, someone left or
-joined another scene), `other` (no AI budget, SkyrimNet refused the prompt).
+joined another scene), `held:<package>` (another mod's AI package kept the initiator from walking over; names the package), `other` (no AI budget, SkyrimNet refused the prompt).
 
 Papyrus:
 

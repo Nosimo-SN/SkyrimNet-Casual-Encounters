@@ -9,6 +9,7 @@
 #include <windows.h>
 
 #include "SkyrimNet/PublicAPI.h"
+#include "Settings.h"
 
 namespace SNCasual::SkyrimNet
 {
@@ -19,6 +20,24 @@ namespace SNCasual::SkyrimNet
         // SkyrimNet's own conversations run TalkToNPC/TalkToPlayer at priority 30 (seen in SkyrimNet.log);
         // -1 ("configured default") resolved to 0, which inn sandbox and furniture packages beat.
         constexpr std::int32_t kWalkPriority = 30;
+        // SeverActions' home, relax and leisure sandboxes run as overrides at 100 (relax 105) for followers it tracks,
+        // which beat 30. For an NPC on one of those, the approach goes in at 106: above them, below SeverActions'
+        // work (110), guard and spell packages. Its own row comes off when the approach ends, and the sandbox resumes.
+        constexpr std::int32_t kLeisureWalkPriority = 106;
+
+        bool OnSeverActionsLeisure(RE::Actor* a_actor)
+        {
+            const auto* pack = a_actor ? a_actor->GetCurrentPackage() : nullptr;
+            const auto* file = pack ? pack->GetFile(0) : nullptr;
+            if (!file || file->GetFilename() != "SeverActions.esp"sv) {
+                return false;
+            }
+            const auto local = pack->GetLocalFormID();
+            return local == 0x16A788 || local == 0x16A789 ||    // HomeSandbox_V2, RelaxSandbox_V2
+                   (local >= 0x128360 && local <= 0x128388) ||  // HomeSandbox_00 .. _39
+                   local == 0x16567F || local == 0x165680 ||    // HomeSandboxB, PlaySandboxB
+                   local == 0x0BDDFF || local == 0x14BA8C;      // LeisureSandbox, SafeInteriorSandbox
+        }
 
         bool g_available{ false };
         std::string g_problem;  // why SkyrimNet is not usable, for the load-time popup
@@ -256,10 +275,15 @@ namespace SNCasual::SkyrimNet
         if (!Dispatch("PO3_SKSEFunctions"sv, "SetLinkedRef"sv, RE::MakeFunctionArguments(std::move(walker), std::move(target), std::move(keyword)))) {
             return false;
         }
+        std::int32_t priority = kWalkPriority;
+        if (Settings::Get().participants.includeSeverActionsLeisure && OnSeverActionsLeisure(a_walker)) {
+            priority = kLeisureWalkPriority;
+            logger::info("{} is on a SeverActions home or leisure package; the approach goes in at priority {}", a_walker->GetDisplayFullName(), priority);
+        }
         RE::Actor* actor = a_walker;
         RE::BSFixedString package{ a_target->IsPlayerRef() ? "TalkToPlayer" : "TalkToNPC" };
         return Dispatch("SkyrimNetApi"sv, "RegisterPackageEx"sv,
-            RE::MakeFunctionArguments(std::move(actor), std::move(package), std::int32_t{ kWalkPriority }, false,
+            RE::MakeFunctionArguments(std::move(actor), std::move(package), std::int32_t{ priority }, false,
                 RE::BSFixedString{ kOwner }, RE::BSFixedString{ "SNCasual approach" }, false));
     }
 

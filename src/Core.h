@@ -94,6 +94,8 @@ namespace SNCasual
             double startedAt{ 0.0 };
             double stageAt{ 0.0 };
             bool evaluated{ false };
+            bool walkChecked{ false };  // checked once, a few seconds in, that someone is actually walking
+            std::string heldBy;         // the other mod's package that kept the walker from walking, if that ended it
             bool retried{ false };  // the prompt was sent a second time
             double lastPushAt{ -1.0 };   // when the last nudge went out (stall rescue spacing)
             std::uint32_t pushesDone{ 0 };  // nudges sent (or skipped) so far: the halfway one, or the flirty ones

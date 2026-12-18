@@ -111,6 +111,7 @@ namespace SNCasual
 
         auto& ai = s.ai;
         ClampValue(ai.maxLlmCallsPerMinute, 1, 30);
+        ClampValue(ai.maxApproaches, 1, 5);
         ClampValue(ai.approachTimeout, 10.0f, 180.0f);
         ClampValue(ai.arrivalDistance, 100.0f, 600.0f);
         ClampValue(ai.watchSeconds, 15.0f, 300.0f);

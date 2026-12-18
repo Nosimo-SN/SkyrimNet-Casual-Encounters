@@ -19,6 +19,7 @@ namespace SNCasual
         constexpr std::size_t kMaxSolosPerCheck = 2;
     constexpr double kSceneFailGraceSeconds = 20.0;  // after SkyrimNet SexLab's lock ends, time for the scene to show up
     constexpr double kOStimNetStartSeconds = 120.0;  // after OStimNet accepts, how long its scene may take to start
+    constexpr double kWalkCheckSeconds = 6.0;  // after this long, someone should be walking on our package
     constexpr double kStallSeconds = 30.0;  // flirty: this long without a word from the pair sends the next push early
     constexpr double kStillTalkingSeconds = 20.0;    // a line this recent counts as an ongoing conversation
         constexpr double kQuietSeconds = 8.0;  // no SkyrimNet line for this long = its queue is clear
@@ -328,6 +329,10 @@ namespace SNCasual
                               c.desperation >= static_cast<float>(ai.desperationMax - 1);
             }
             barred = [this](RE::FormID a, RE::FormID b) { return PairBarred(a, b); };
+            if (_approaches.size() >= static_cast<std::size_t>(ai.maxApproaches)) {
+                logger::info("Poll: {} approach(es) still in progress (max {} at once); no new pairing", _approaches.size(), ai.maxApproaches);
+                return;
+            }
         }
         // SN SexLab's actions take at most three actors, so AI-driven groups stop at three.
         for (const auto& group : Matcher::FindGroups(scan, _rng, std::min(kMaxGroupsPerPoll, room), barred, AIDriven() ? 3 : 0)) {
@@ -509,6 +514,11 @@ namespace SNCasual
             return false;  // max scenes reached (pairs and solos have caps of their own)
         }
         if (!a_group.solo && AIDriven()) {
+            // SkyrimNet runs one conversation at a time: approaches at once talk over each other and steal each other's pauses.
+            if (_approaches.size() >= static_cast<std::size_t>(Settings::Get().ai.maxApproaches)) {
+                logger::debug("Launch: {} approach(es) in progress, max {}; this pair waits", _approaches.size(), Settings::Get().ai.maxApproaches);
+                return false;
+            }
             if (!StartApproach(a_group)) {
                 return false;
             }
@@ -1250,6 +1260,31 @@ namespace SNCasual
                         }
                         othersClose = true;
                     }
+                    // A few seconds in: if nobody runs SkyrimNet's walk package and they are no closer, another mod's
+                    // package outranks ours. End now, naming it, instead of waiting out the whole timeout.
+                    if (!pairClose && !ap.walkChecked && inStage > kWalkCheckSeconds) {
+                        ap.walkChecked = true;
+                        bool anyWalking = false;
+                        std::vector<std::string> held;
+                        for (const auto& [moverId, destId] : ap.Walks()) {
+                            auto* mover = Loaded(moverId);
+                            const auto* pack = mover ? mover->GetCurrentPackage() : nullptr;
+                            const auto* file = pack ? pack->GetFile(0) : nullptr;
+                            if (!pack || !file || file->GetFilename() == "SkyrimNet.esp"sv) {
+                                anyWalking = true;  // ours, or a runtime package we cannot place: give it the benefit
+                            } else if (mover) {
+                                const char* edid = pack->GetFormEditorID();
+                                const std::string name = edid && *edid ? std::string{ edid } : std::format("{:06X}", pack->GetLocalFormID());
+                                logger::info("Approach #{}: {} keeps {} from {} instead of walking", ap.id, NameOf(mover), name, file->GetFilename());
+                                held.push_back(name);
+                            }
+                        }
+                        const double distance = walker->GetPosition().GetDistance(target->GetPosition());
+                        if (!anyWalking && !held.empty() && distance > ap.startDistance - 50.0f) {
+                            ap.heldBy = held.front();
+                            return end(false, "held by another mod's package");
+                        }
+                    }
                     if (pairClose && othersClose) {
                         ap.stage = Approach::Stage::kArrived;
                         ap.stageAt = _clock;
@@ -1318,7 +1353,8 @@ namespace SNCasual
                         if (push.text.empty()) {
                             ap.pushesDone = n;
                         } else if (stalled && inStage <= watch * push.at) {
-                            if (SkyrimNet::SecondsSinceAnyLine() >= 3.0 && TakeLlmCall()) {
+                            // The pair is quiet; others may be talking. SkyrimNet queues the narration behind them.
+                            if (TakeLlmCall()) {
                                 ap.pushesDone = n;
                                 ap.lastPushAt = _clock;
                                 if (SkyrimNet::Prompt(push.text, walker, target, group)) {
@@ -1336,7 +1372,7 @@ namespace SNCasual
                             } else if (inStage > watch * (push.at + 0.25) && !stalled) {
                                 ap.pushesDone = n;
                                 logger::debug("Approach #{}: no quiet moment for nudge {}; skipped", ap.id, n);
-                            } else if (SkyrimNet::SecondsSinceAnyLine() >= 3.0 && TakeLlmCall()) {
+                            } else if ((stalled || SkyrimNet::SecondsSinceAnyLine() >= 3.0) && TakeLlmCall()) {
                                 ap.pushesDone = n;
                                 ap.lastPushAt = _clock;
                                 if (SkyrimNet::Prompt(push.text, walker, target, group)) {
@@ -1442,8 +1478,9 @@ namespace SNCasual
         }
         logger::info("Approach #{} in {}: {} of {} led to a scene there", a_approach.id, a_approach.place, place.scenes, place.finished);
         const auto done = _stats.scenes + _stats.notArrived + _stats.noScene + _stats.other + _stats.neverSpoke;
+        const std::string whyText = a_approach.heldBy.empty() ? std::string{ why } : "held by " + a_approach.heldBy;
         logger::info("Approach #{} in {} ended: {}. AI approaches: {}, led to scene: {} ({:.0f}%); no scene after prompt {}, never got to speak {}, did not arrive {}, other {}",
-            a_approach.id, a_approach.place, a_why, done, _stats.scenes, done ? 100.0 * _stats.scenes / done : 0.0, _stats.noScene, _stats.neverSpoke, _stats.notArrived, _stats.other);
+            a_approach.id, a_approach.place, whyText, done, _stats.scenes, done ? 100.0 * _stats.scenes / done : 0.0, _stats.noScene, _stats.neverSpoke, _stats.notArrived, _stats.other);
         if (a_sceneStarted) {
             // Counted, cooled down and rewarded like any SNCasual scene from here on.
             Encounter enc;
@@ -1485,7 +1522,8 @@ namespace SNCasual
             for (auto id : a_approach.Members()) {
                 members.push_back(RE::TESForm::LookupByID<RE::Actor>(id));
             }
-            SendHook("SNCasual_failedapproach", members, reason);
+            // Held by another mod's package: "held:<package editor ID>".
+            SendHook("SNCasual_failedapproach", members, a_approach.heldBy.empty() ? std::string{ reason } : "held:" + a_approach.heldBy);
         }
         const auto& ai = Settings::Get().ai;
         const float until = NowHours() + ai.declineCooldownMinutes / 60.0f;

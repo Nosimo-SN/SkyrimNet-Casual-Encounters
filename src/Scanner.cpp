@@ -428,6 +428,24 @@ namespace SNCasual
             }
         }
 
+        // Political Letters' diplomatic delegations (envoys and their guards) are passing through on a quest.
+        // Anyone else running one of its packages (envoy travel, PE_DelegationGuardFollowEnvoy, marches, battle orders,
+        // court duty) is on orders too. Soft dependency: without the plugin both checks find nothing.
+        std::vector<RE::TESQuest*> delegationQuests;
+        const RE::TESFile* politicalLetters = nullptr;
+        if (s.participants.skipDelegations) {
+            if (auto* q = ResolveQuest("PoliticalLetters.esp|0x8F0")) {  // PE_DelegationController
+                delegationQuests.push_back(q);
+            }
+            if (auto* data = RE::TESDataHandler::GetSingleton()) {
+                politicalLetters = data->LookupModByName("PoliticalLetters.esp"sv);
+            }
+        }
+        auto onPoliticalLettersPackage = [&](RE::Actor* a_actor) {
+            const auto* pack = politicalLetters ? a_actor->GetCurrentPackage() : nullptr;
+            return pack && pack->GetFile(0) == politicalLetters;
+        };
+
         // SeverActions seats guards and travelers in quest aliases, which our walk-over package would outrank.
         std::vector<RE::TESQuest*> dutyQuests;
         if (s.participants.skipSeverActionsDuty) {
@@ -510,6 +528,14 @@ namespace SNCasual
                     Exclude(report, "busy with a SkyrimNet action", a);
                     return;
                 }
+            }
+            if (!isPlayer && HeldByQuest(a, delegationQuests)) {
+                Exclude(report, "with a Political Letters delegation", a);
+                return;
+            }
+            if (!isPlayer && onPoliticalLettersPackage(a)) {
+                Exclude(report, "on Political Letters orders", a);
+                return;
             }
             if (!isPlayer && HeldByQuest(a, dutyQuests)) {
                 Exclude(report, "guarding or traveling for SeverActions", a);
