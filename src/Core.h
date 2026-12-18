@@ -214,6 +214,7 @@ namespace SNCasual
         bool _requirementsChecked{ false };
         double _readyAt{ 0.0 };
         std::string _lastPause;  // last pause reason logged (logged once per change)
+        std::string _pollNote;   // what the last poll found when nothing started (shown after Poll now)
         RE::FormID _placeKey{ 0 };      // the player's interior cell, else their location (or worldspace)
         std::string _placeName;
         double _placeChangedAt{ 0.0 };  // when the player arrived there (real seconds, _clock)

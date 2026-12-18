@@ -19,6 +19,7 @@ namespace SNCasual
         constexpr std::size_t kMaxSolosPerCheck = 2;
     constexpr double kSceneFailGraceSeconds = 20.0;  // after SkyrimNet SexLab's lock ends, time for the scene to show up
     constexpr double kOStimNetStartSeconds = 120.0;  // after OStimNet accepts, how long its scene may take to start
+    constexpr float kTalkToNpcArrival = 280.0f;  // TalkToNPC's travel radius is 256
     constexpr double kWalkCheckSeconds = 6.0;  // after this long, someone should be walking on our package
     constexpr double kStallSeconds = 30.0;  // flirty: this long without a word from the pair sends the next push early
     constexpr double kStillTalkingSeconds = 20.0;    // a line this recent counts as an ongoing conversation
@@ -244,6 +245,7 @@ namespace SNCasual
         if (room == 0 && SceneRoom(true) == 0) {
             logger::info("Poll: skipped ({} SNCasual scene(s) and {} approach(es) counted, max {} pairs and {} solos; or waiting out the delay between scenes)",
                 _encounters.size(), _approaches.size(), s.general.maxActiveScenes, s.general.maxSoloScenes);
+            _pollNote = std::format("Full: {} scene(s) and {} approach(es) running", _encounters.size(), _approaches.size());
             return;
         }
         auto scan = Scanner::Scan([this](RE::FormID id) { return IsReserved(id); });
@@ -256,6 +258,7 @@ namespace SNCasual
                 }
             }
             _lastPause = why;
+            _pollNote = "Paused: " + why;
             return;  // nothing starts: no pairs, no solos, no approaches
         }
         if (!_lastPause.empty()) {
@@ -290,6 +293,7 @@ namespace SNCasual
         // ABMM's "driven crazy": while the player is in a scene, aroused NPCs nearby may go solo.
         if (scan.playerInScene) {
             if (!s.arousal.drivenCrazy) {
+                _pollNote = "You are in a scene; no pairing (driven crazy is off)";
                 return;
             }
             std::uniform_real_distribution<float> roll(0.0f, 100.0f);
@@ -331,6 +335,7 @@ namespace SNCasual
             barred = [this](RE::FormID a, RE::FormID b) { return PairBarred(a, b); };
             if (_approaches.size() >= static_cast<std::size_t>(ai.maxApproaches)) {
                 logger::info("Poll: {} approach(es) still in progress (max {} at once); no new pairing", _approaches.size(), ai.maxApproaches);
+                _pollNote = std::format("{} approach(es) in progress (max {} at once); waiting", _approaches.size(), ai.maxApproaches);
                 return;
             }
         }
@@ -343,6 +348,12 @@ namespace SNCasual
         // One line per poll, so "why no scenes?" can be answered from SNCasual.log at the Info level.
         logger::info("Poll: {} nearby, {} eligible, {} at/above threshold {:.0f} (highest NPC arousal {:.0f}), {} scene(s) started",
             scan.scanned, scan.eligible.size(), aroused, s.arousal.minNpcArousal, maxNpc, started);
+        if (started == 0) {
+            _pollNote = aroused == 0 ? std::format("{} nearby, {} eligible, nobody aroused enough (highest {:.0f} of {:.0f})", scan.scanned,
+                                           scan.eligible.size(), maxNpc, s.arousal.minNpcArousal) :
+                                       std::format("{} nearby, {} eligible, {} aroused: no pair this time (chance rolls, line of sight, cooldowns)",
+                                           scan.scanned, scan.eligible.size(), aroused);
+        }
     }
 
     void Core::SoloCheck()
@@ -1242,7 +1253,10 @@ namespace SNCasual
                     ap.evaluated = true;
                 }
                 {
-                    const bool pairClose = walker->GetPosition().GetDistance(target->GetPosition()) <= (isGroup ? gatherDistance : ai.arrivalDistance);
+                    // SkyrimNet's TalkToNPC travels to within 256 units of the target, then sandboxes there. A walker
+                    // that stops at 240 never reaches a 200 arrival distance, so NPC pairs count as arrived from 280.
+                    const float pairDistance = target->IsPlayerRef() ? ai.arrivalDistance : std::max(ai.arrivalDistance, kTalkToNpcArrival);
+                    const bool pairClose = walker->GetPosition().GetDistance(target->GetPosition()) <= (isGroup ? std::max(gatherDistance, pairDistance) : pairDistance);
                     bool othersClose = true;
                     for (std::size_t i = 2; i < group.size(); ++i) {
                         othersClose = othersClose && group[i]->GetPosition().GetDistance(target->GetPosition()) <= gatherDistance;
@@ -1645,8 +1659,13 @@ namespace SNCasual
             return;
         }
         _ignoreDelay = true;  // the debug poll skips the delay between scenes
+        _pollNote.clear();
         Poll();
         _ignoreDelay = false;
+        // A started approach or scene shows its own popup; otherwise say what the poll found.
+        if (!_pollNote.empty()) {
+            ConfigUI::Get().ShowToast(_pollNote, "Poll");
+        }
     }
 
     void Core::Save(SKSE::SerializationInterface* a_intfc) const

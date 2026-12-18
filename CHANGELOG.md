@@ -13,6 +13,9 @@
   default). Work, guard, travel, wait, arrest and furniture orders are never overridden.
 - **Political Letters** (soft dependency): envoys, delegation guards and anyone on one of its packages are left out.
 - **Flirty stall rescue** now only needs the pair itself to be quiet for 30 seconds, not the whole room.
+- **Arrival:** NPC pairs count as arrived within 280 units. SkyrimNet's walk package stops at 256, so pairs that
+  stopped at about 240 used to time out with "did not arrive in time".
+- **Poll now** (Debug tab) always shows a popup: what started, or why nothing did.
 - **SeverActions:** NPCs who are guarding someone or on a journey for SeverActions are left out, so an
   approach does not pull them away. On by default: *Skip SeverActions guards and travelers* under Participants.
 - **Flirty approach** (AI-driven, optional, off by default): opens with small talk, then a flirt push a
