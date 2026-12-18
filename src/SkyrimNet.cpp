@@ -353,7 +353,7 @@ namespace SNCasual::SkyrimNet
                 RE::BSFixedString{ kOwner }, RE::BSFixedString{ "SNCasual approach" }, false));
     }
 
-    bool KeepApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target)
+    bool KeepApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target, bool a_midLine)
     {
         if (!g_available || !g_dialogueTarget || !a_walker || !a_target) {
             return false;
@@ -363,13 +363,17 @@ namespace SNCasual::SkyrimNet
         // to its own packages. Put it back, unless SkyrimNet's package is running or they talk to someone else.
         const auto* pack = a_walker->GetCurrentPackage();
         const auto* file = pack ? pack->GetFile(0) : nullptr;
-        if (file && file->GetFilename() == "SkyrimNet.esp"sv) {
-            return false;
+        const bool skyrimNetPackage = file && file->GetFilename() == "SkyrimNet.esp"sv;
+        const auto* linked = a_walker->GetLinkedRef(g_dialogueTarget);
+        if (skyrimNetPackage && linked == a_target) {
+            return false;  // already heading for a_target
         }
-        if (const auto* linked = a_walker->GetLinkedRef(g_dialogueTarget); linked && linked != a_target) {
-            return false;
-        }
-        {
+        // a_midLine (a walk somewhere): SkyrimNet's own talk package turns a speaker toward the listener for each
+        // line, which stalls the walk, so ours goes back on even then.
+        if (!a_midLine) {
+            if (skyrimNetPackage || (linked && linked != a_target)) {
+                return false;
+            }
             std::scoped_lock lock(g_speechLock);
             if (g_audioPlaying.contains(a_walker->GetFormID())) {
                 return false;

@@ -1244,12 +1244,14 @@ namespace SNCasual
                 }
             }
             // SkyrimNet drops the talk package from a speaker when their line ends; keep ours on until the approach ends.
-            if ((ap.stage != Approach::Stage::kWalking || inStage > 3.0) && _clock - ap.keptAt > 4.0) {
+            // Walking somewhere private: check every second and override SkyrimNet even mid-line, so no one stalls.
+            const bool goingPrivate = ap.privateSpot && !ap.privateArrived;
+            if ((ap.stage != Approach::Stage::kWalking || inStage > 3.0) && _clock - ap.keptAt > (goingPrivate ? 1.0 : 4.0)) {
                 ap.keptAt = _clock;
                 for (const auto& [moverId, destId] : ap.Walks()) {
                     auto* mover = Loaded(moverId);
                     auto* dest = RE::TESForm::LookupByID<RE::TESObjectREFR>(destId);
-                    if (mover && dest && SkyrimNet::KeepApproach(mover, dest)) {
+                    if (mover && dest && SkyrimNet::KeepApproach(mover, dest, goingPrivate)) {
                         ++ap.restores;
                         logger::info("Approach #{}: {} lost the talk package (SkyrimNet ends it after a line); put back ({}x)", ap.id,
                             NameOf(mover), ap.restores);
@@ -1357,7 +1359,34 @@ namespace SNCasual
                     const bool there = spot && std::ranges::all_of(group, [&](RE::Actor* a) {
                         return a->GetPosition().GetDistance(spot->GetPosition()) <= kTalkToNpcArrival;
                     });
-                    if (!there && spot && inStage < Settings::Get().location.privateWalkTimeout) {
+                    if (!there && spot && inStage < (ap.privateRegroup ? 30.0 : Settings::Get().location.privateWalkTimeout + 30.0)) {
+                        break;
+                    }
+                    if (!there && spot && !ap.privateRegroup) {
+                        // Someone is stuck (stairs, a door, a crowd): everyone gathers around whoever got closest,
+                        // so the scene does not start with one of them across the room.
+                        RE::Actor* lead = nullptr;
+                        float best = std::numeric_limits<float>::max();
+                        for (auto* a : group) {
+                            const float d = a->GetPosition().GetDistance(spot->GetPosition());
+                            logger::info("Approach #{}: {} is {:.0f} units from the private spot", ap.id, NameOf(a), d);
+                            if (d < best) {
+                                best = d;
+                                lead = a;
+                            }
+                        }
+                        SkyrimNet::EndApproach(lead, spot);  // the one who got closest waits where they are
+                        ap.privateRegroup = true;
+                        ap.privateSpot = lead->GetFormID();
+                        ap.stageAt = _clock;
+                        ap.keptAt = -1.0;
+                        for (const auto& [moverId, destId] : ap.Walks()) {
+                            if (auto* mover = Loaded(moverId)) {
+                                SkyrimNet::StartApproach(mover, lead);
+                                mover->EvaluatePackage();
+                            }
+                        }
+                        logger::info("Approach #{}: not everyone made it; gathering around {} instead", ap.id, NameOf(lead));
                         break;
                     }
                     if (!TakeLlmCall()) {
@@ -1529,7 +1558,7 @@ namespace SNCasual
         }
         // The picker leads: the spot is searched from where they stand.
         std::ranges::stable_partition(group, [&](RE::Actor* a) { return a == picker; });
-        const auto spot = Scanner::FindPrivateSpot(group);
+        const auto spot = Scanner::FindPrivateSpot(group, 1500.0f);  // nearby: a long walk mid-conversation stalls and looks odd
         auto* other = group.size() > 1 ? group[1] : nullptr;
         if (!spot.ref) {
             logger::info("Approach #{}: {} picked GoSomewherePrivate, but there is no better spot ({})", ap.id, NameOf(picker), spot.why);

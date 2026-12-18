@@ -87,7 +87,9 @@ namespace SNCasual
                 if (privateSpot) {  // GoSomewherePrivate: everyone heads for the spot
                     std::vector<std::pair<RE::FormID, RE::FormID>> all;
                     for (auto id : Members()) {
-                        all.emplace_back(id, privateSpot);
+                        if (id != privateSpot) {  // regrouping around one of them: they stay put
+                            all.emplace_back(id, privateSpot);
+                        }
                     }
                     return all;
                 }
@@ -107,6 +109,7 @@ namespace SNCasual
             RE::FormID privateSpot{ 0 };   // GoSomewherePrivate picked: where they are walking (0 = not)
             RE::FormID privateBy{ 0 };     // who picked it; speaks on arrival
             bool privateArrived{ false };
+            bool privateRegroup{ false };  // the walk timed out: privateSpot is now the member who got closest
             double keptAt{ -1.0 };      // last check that the walkers still run the talk package
             std::uint32_t restores{ 0 };  // times it was put back after SkyrimNet dropped it
             std::string heldBy;        // the other mod's package that kept the walker from walking, if that ended it

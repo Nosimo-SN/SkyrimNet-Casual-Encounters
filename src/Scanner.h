@@ -67,7 +67,8 @@ namespace SNCasual
         // A spot with fewer people around than where a_actors stand (they are not counted), within reach:
         // privateRadius of the first actor, and with a follower in the group, privateFollowerRadius of the player.
         // In an interior, only the same cell. ref is nullptr when there is none (why says so).
-        static PrivateSpot FindPrivateSpot(const std::vector<RE::Actor*>& a_actors);
+        // a_maxRadius 0 = the Location setting; a_maxRise: how far above or below the spot may be (stairs).
+        static PrivateSpot FindPrivateSpot(const std::vector<RE::Actor*>& a_actors, float a_maxRadius = 0.0f, float a_maxRise = 600.0f);
 
         // True if the location rules forbid scenes where a_actor stands.
         static bool LocationBlocked(RE::Actor* a_actor);

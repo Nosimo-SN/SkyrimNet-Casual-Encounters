@@ -20,6 +20,8 @@
 - **GoSomewherePrivate** (AI-driven, on by default): a SkyrimNet action offered to NPCs in an approach. If the AI
   picks it, everyone walks to a quieter spot nearby (a seated NPC gets up), the one who picked it speaks there,
   and the wait starts over. *AI-driven: NPCs may go somewhere private* and *private spot text* on the AI tab.
+  The spot is within 1500 units; the walk is kept going through every line, and if someone is still stuck after
+  the private walk timeout plus 30 s, everyone gathers around whoever got closest before the cue is spoken.
 - **The talk package stays on:** SkyrimNet removes TalkToNPC from a speaker (whoever registered it) when their
   line ends, so after one line the initiator wandered back to their own packages. SNCasual now puts it back
   until the approach ends, unless they are mid-line or talking to someone else.

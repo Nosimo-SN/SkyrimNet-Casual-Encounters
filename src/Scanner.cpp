@@ -231,7 +231,7 @@ namespace SNCasual
         return count;
     }
 
-    PrivateSpot Scanner::FindPrivateSpot(const std::vector<RE::Actor*>& a_actors)
+    PrivateSpot Scanner::FindPrivateSpot(const std::vector<RE::Actor*>& a_actors, float a_maxRadius, float a_maxRise)
     {
         constexpr float kPrivacyRadius = 1000.0f;  // who counts as nearby
         constexpr float kMinMove = 300.0f;         // closer than this is not worth a walk
@@ -255,7 +255,7 @@ namespace SNCasual
         const bool interior = cell->IsInteriorCell();
         const bool withFollower = std::ranges::any_of(a_actors, [](RE::Actor* a) { return a->IsPlayerTeammate(); });
         const auto playerPos = player->GetPosition();
-        float radius = l.privateRadius;
+        float radius = a_maxRadius > 0.0f ? std::min(a_maxRadius, l.privateRadius) : l.privateRadius;
         if (withFollower) {
             // The spot must stay within privateFollowerRadius of the player; it can be no farther from the initiator
             // than that plus the distance between them.
@@ -311,7 +311,7 @@ namespace SNCasual
             if (withFollower && pos.GetDistance(playerPos) > l.privateFollowerRadius) {
                 return RE::BSContainer::ForEachResult::kContinue;
             }
-            if (std::abs(pos.z - center.z) > 600.0f) {
+            if (std::abs(pos.z - center.z) > a_maxRise) {
                 return RE::BSContainer::ForEachResult::kContinue;  // another floor or a rooftop: often no way up
             }
             const auto count = CountBystanders(pos, kPrivacyRadius, a_actors);
