@@ -176,6 +176,68 @@ namespace SNCasual::SkyrimNet
         }
     }
 
+    namespace
+    {
+        std::mutex g_privateLock;
+        std::vector<RE::FormID> g_privateEligible;  // SkyrimNet checks eligibility off the game thread
+        std::function<void(RE::FormID)> g_onPrivate;
+        bool g_privateRegistered{ false };
+
+        void RegisterPrivateAction()
+        {
+            if (g_privateRegistered || !PublicRegisterCPPAction) {
+                return;
+            }
+            const bool ok = PublicRegisterCPPAction("GoSomewherePrivate",
+                "Lead the person you are flirting with away to a quieter, more private spot nearby, right now, so the two of you can be alone together.",
+                [](RE::Actor* a_actor) {
+                    if (!a_actor) {
+                        return false;
+                    }
+                    std::scoped_lock lock(g_privateLock);
+                    return std::ranges::find(g_privateEligible, a_actor->GetFormID()) != g_privateEligible.end();
+                },
+                [](RE::Actor* a_actor, std::string) {
+                    if (!a_actor) {
+                        return false;
+                    }
+                    const auto id = a_actor->GetFormID();
+                    if (auto* tasks = SKSE::GetTaskInterface()) {
+                        tasks->AddTask([id]() {
+                            std::function<void(RE::FormID)> onPick;
+                            {
+                                std::scoped_lock lock(g_privateLock);
+                                onPick = g_onPrivate;
+                            }
+                            if (onPick) {
+                                onPick(id);
+                            }
+                        });
+                    }
+                    return true;
+                },
+                "", "CPP", 50, "{}", "", "", "");
+            g_privateRegistered = ok;
+            if (ok) {
+                logger::info("SkyrimNet action GoSomewherePrivate registered");
+            } else {
+                logger::warn("Could not register the SkyrimNet action GoSomewherePrivate");
+            }
+        }
+    }
+
+    void SetPrivateEligible(std::vector<RE::FormID> a_actors)
+    {
+        std::scoped_lock lock(g_privateLock);
+        g_privateEligible = std::move(a_actors);
+    }
+
+    void OnPrivatePicked(std::function<void(RE::FormID)> a_onPick)
+    {
+        std::scoped_lock lock(g_privateLock);
+        g_onPrivate = std::move(a_onPick);
+    }
+
     void Init()
     {
         g_available = false;
@@ -197,6 +259,7 @@ namespace SNCasual::SkyrimNet
             logger::warn("SkyrimNet_DialogueTargetKeyword not found in SkyrimNet.esp; NPCs cannot walk over");
         }
         g_available = true;
+        RegisterPrivateAction();
         if (PublicRegisterEventCallback) {
             const bool ok = PublicRegisterEventCallback("dialogue", OnDialogue) != 0;
             PublicRegisterEventCallback("dialogue_background", OnDialogue);

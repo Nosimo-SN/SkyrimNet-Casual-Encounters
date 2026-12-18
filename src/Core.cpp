@@ -1107,6 +1107,7 @@ namespace SNCasual
     void Core::CheckApproaches()
     {
         if (_approaches.empty()) {
+            SkyrimNet::SetPrivateEligible({});
             return;
         }
         const auto& ai = Settings::Get().ai;
@@ -1350,6 +1351,31 @@ namespace SNCasual
                 logger::info("Approach #{}: {} prompted to speak to {}{}", ap.id, NameOf(walker), NameOf(target), isGroup ? " and " + JoinNames(std::vector<RE::Actor*>(group.begin() + 2, group.end())) : "");
                 break;
             case Approach::Stage::kPrompted:
+                if (ap.privateSpot && !ap.privateArrived) {
+                    // GoSomewherePrivate: walk there first, then the one who picked it speaks and the wait starts over.
+                    auto* spot = RE::TESForm::LookupByID<RE::TESObjectREFR>(ap.privateSpot);
+                    const bool there = spot && std::ranges::all_of(group, [&](RE::Actor* a) {
+                        return a->GetPosition().GetDistance(spot->GetPosition()) <= kTalkToNpcArrival;
+                    });
+                    if (!there && spot && inStage < Settings::Get().location.privateWalkTimeout) {
+                        break;
+                    }
+                    if (!TakeLlmCall()) {
+                        break;
+                    }
+                    ap.privateArrived = true;
+                    auto* by = Loaded(ap.privateBy);
+                    auto* speaker = by ? by : walker;
+                    auto* partner = speaker == target ? walker : target;
+                    logger::info("Approach #{}: {} the private spot", ap.id, there ? "everyone reached" : "took too long walking to");
+                    SkyrimNet::Prompt(Fill(ai.privateArrivalText, speaker, partner, group), speaker, partner, group);
+                    ap.stageAt = _clock;
+                    ap.promptedAt = std::chrono::steady_clock::now();
+                    ap.pushesDone = 99;  // the build-up is done; now it is up to them
+                    ap.extended = false;
+                    ap.retried = true;  // no second opening line if the initiator stays quiet from here
+                    break;
+                }
                 // Nudges for a conversation that is going somewhere. Classic: one halfway, telling the initiator
                 // to make their move. Flirty: a quarter through (flirt) and three quarters through (proposition).
                 // An event is context only, sent at once. Narration makes the initiator speak, so it waits for a
@@ -1461,6 +1487,81 @@ namespace SNCasual
         });
         for (const auto& [ap, result] : ended) {
             EndApproach(ap, result.first, result.second);
+        }
+        // Who SkyrimNet may offer GoSomewherePrivate to: NPCs talking in an approach that has not gone private yet.
+        std::vector<RE::FormID> canGoPrivate;
+        if (ai.privateAction) {
+            for (const auto& ap : _approaches) {
+                if (ap.privateSpot || (ap.stage != Approach::Stage::kPrompted && ap.stage != Approach::Stage::kWaitingQuiet)) {
+                    continue;
+                }
+                const auto members = ap.Members();
+                if (std::ranges::any_of(members, [](RE::FormID id) { return id == 0x14; })) {
+                    continue;  // the player is not walked anywhere
+                }
+                canGoPrivate.insert(canGoPrivate.end(), members.begin(), members.end());
+            }
+        }
+        SkyrimNet::SetPrivateEligible(std::move(canGoPrivate));
+    }
+
+    void Core::GoPrivate(RE::FormID a_actor)
+    {
+        const auto& ai = Settings::Get().ai;
+        auto it = std::ranges::find_if(_approaches, [&](const Approach& ap) {
+            const auto m = ap.Members();
+            return std::ranges::find(m, a_actor) != m.end();
+        });
+        auto* picker = Loaded(a_actor);
+        if (!ai.privateAction || it == _approaches.end() || !picker) {
+            logger::info("GoSomewherePrivate picked by {}, who is not in an approach; ignored", NameOf(picker));
+            return;
+        }
+        auto& ap = *it;
+        if (ap.privateSpot) {
+            return;  // already on the way
+        }
+        std::vector<RE::Actor*> group;
+        for (auto id : ap.Members()) {
+            if (auto* a = Loaded(id)) {
+                group.push_back(a);
+            }
+        }
+        // The picker leads: the spot is searched from where they stand.
+        std::ranges::stable_partition(group, [&](RE::Actor* a) { return a == picker; });
+        const auto spot = Scanner::FindPrivateSpot(group);
+        auto* other = group.size() > 1 ? group[1] : nullptr;
+        if (!spot.ref) {
+            logger::info("Approach #{}: {} picked GoSomewherePrivate, but there is no better spot ({})", ap.id, NameOf(picker), spot.why);
+            SkyrimNet::ContextEvent(Fill(spot.why == "nobody else nearby already" ? "{initiator} and {partner} are already alone here." :
+                                                                                     "{initiator} looks around, but there is nowhere more private nearby.",
+                                        picker, other, group),
+                picker, other, group);
+            return;
+        }
+        for (auto* a : group) {
+            const auto* state = a->AsActorState();
+            if (state && state->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
+                a->StopInteractingQuick(true);  // TalkToNPC waits while its actor sits; get up first
+                logger::info("Approach #{}: {} gets up to go", ap.id, NameOf(a));
+            }
+        }
+        ap.privateSpot = spot.ref->GetFormID();
+        ap.privateBy = a_actor;
+        ap.privateArrived = false;
+        ap.stage = Approach::Stage::kPrompted;
+        ap.stageAt = _clock;
+        ap.keptAt = -1.0;
+        for (const auto& [moverId, destId] : ap.Walks()) {
+            auto* mover = Loaded(moverId);
+            if (mover && SkyrimNet::StartApproach(mover, spot.ref)) {
+                mover->EvaluatePackage();
+            }
+        }
+        logger::info("Approach #{}: {} picked GoSomewherePrivate; {} head for {} {:08X} {:.0f} units away ({} nearby there, {} here)", ap.id,
+            NameOf(picker), JoinNames(group), spot.bed ? "a bed" : "a quieter spot", spot.ref->GetFormID(), spot.distance, spot.bystanders, spot.here);
+        if (Settings::Get().effects.sceneToasts) {
+            ConfigUI::Get().ShowToast(NameOf(picker) + " leads " + (other ? NameOf(other) : std::string{ "them" }) + " somewhere private", "Approach");
         }
     }
 
@@ -1601,7 +1702,8 @@ namespace SNCasual
             auto* walker = RE::TESForm::LookupByID<RE::Actor>(ap.walker);
             auto* target = RE::TESForm::LookupByID<RE::Actor>(ap.target);
             const char* stage = ap.stage == Approach::Stage::kWalking ? "walking" :
-                                ap.stage == Approach::Stage::kArrived ? "arrived" : ap.stage == Approach::Stage::kWaitingQuiet ? "waitingQuiet" : (ap.retried ? "retry" : "prompted");
+                                ap.stage == Approach::Stage::kArrived ? "arrived" : ap.stage == Approach::Stage::kWaitingQuiet ? "waitingQuiet" :
+                                (ap.privateSpot && !ap.privateArrived) ? "goingPrivate" : ap.privateSpot ? "private" : (ap.retried ? "retry" : "prompted");
             const float distance = walker && target ? walker->GetPosition().GetDistance(target->GetPosition()) : -1.0f;
             json others = json::array();
             for (auto id : ap.others) {

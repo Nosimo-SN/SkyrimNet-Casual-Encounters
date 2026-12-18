@@ -17,6 +17,9 @@
 - **Arrival:** NPC pairs count as arrived within 280 units. SkyrimNet's walk package stops at 256, so pairs that
   stopped at about 240 used to time out with "did not arrive in time".
 - **Poll now** (Debug tab) always shows a popup: what started, or why nothing did.
+- **GoSomewherePrivate** (AI-driven, on by default): a SkyrimNet action offered to NPCs in an approach. If the AI
+  picks it, everyone walks to a quieter spot nearby (a seated NPC gets up), the one who picked it speaks there,
+  and the wait starts over. *AI-driven: NPCs may go somewhere private* and *private spot text* on the AI tab.
 - **The talk package stays on:** SkyrimNet removes TalkToNPC from a speaker (whoever registered it) when their
   line ends, so after one line the initiator wandered back to their own packages. SNCasual now puts it back
   until the approach ends, unless they are mid-line or talking to someone else.

@@ -31,6 +31,7 @@ namespace
         case SKSE::MessagingInterface::kDataLoaded:
             SNCasual::ConfigUI::Get().Init();
             SNCasual::SkyrimNet::Init();
+            SNCasual::SkyrimNet::OnPrivatePicked([](RE::FormID a_actor) { SNCasual::Core::Get().GoPrivate(a_actor); });
             SNCasual::SexLab::ListenToOStimNet();
             SNCasual::Hotkeys::Register();
             SNCasual::Core::Get().StartTimer();

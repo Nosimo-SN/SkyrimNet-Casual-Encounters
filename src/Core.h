@@ -29,6 +29,8 @@ namespace SNCasual
         json DebugScan();
         // Debug: run one poll now, ignoring the timer and the chance roll result order.
         void DebugPollNow();
+        // The LLM picked GoSomewherePrivate for this actor (game thread).
+        void GoPrivate(RE::FormID a_actor);
         // Debug: stop counting every SNCasual scene toward the max (SexLab scenes keep playing).
         void ClearActiveScenes();
 
@@ -82,6 +84,13 @@ namespace SNCasual
             // Each walk-over package in use: (mover, destination).
             [[nodiscard]] std::vector<std::pair<RE::FormID, RE::FormID>> Walks() const
             {
+                if (privateSpot) {  // GoSomewherePrivate: everyone heads for the spot
+                    std::vector<std::pair<RE::FormID, RE::FormID>> all;
+                    for (auto id : Members()) {
+                        all.emplace_back(id, privateSpot);
+                    }
+                    return all;
+                }
                 std::vector<std::pair<RE::FormID, RE::FormID>> out{ { walker, target } };
                 if (targetWalks) {
                     out.emplace_back(target, walker);
@@ -95,6 +104,9 @@ namespace SNCasual
             double stageAt{ 0.0 };
             bool evaluated{ false };
             bool walkChecked{ false };  // checked once, a few seconds in, that someone is actually walking
+            RE::FormID privateSpot{ 0 };   // GoSomewherePrivate picked: where they are walking (0 = not)
+            RE::FormID privateBy{ 0 };     // who picked it; speaks on arrival
+            bool privateArrived{ false };
             double keptAt{ -1.0 };      // last check that the walkers still run the talk package
             std::uint32_t restores{ 0 };  // times it was put back after SkyrimNet dropped it
             std::string heldBy;        // the other mod's package that kept the walker from walking, if that ended it

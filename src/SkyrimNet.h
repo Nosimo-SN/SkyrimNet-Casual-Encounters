@@ -39,4 +39,9 @@ namespace SNCasual::SkyrimNet
     // SkyrimNet drops TalkToNPC (any owner) when a line ends. Re-registers ours if it is gone and the walker
     // is not talking to someone else or mid-line. True if it was put back.
     bool KeepApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target);
+
+    // "GoSomewherePrivate": an action the LLM may pick for someone in an approach. The game thread keeps the
+    // list of who may use it; when picked, a_onPick runs on the game thread with the actor who picked it.
+    void SetPrivateEligible(std::vector<RE::FormID> a_actors);
+    void OnPrivatePicked(std::function<void(RE::FormID)> a_onPick);
 }
