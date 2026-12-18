@@ -36,4 +36,7 @@ namespace SNCasual::SkyrimNet
     // a_target may be any reference (a bed or marker for a private spot); TalkToNPC walks to it.
     bool StartApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target);
     void EndApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target);
+    // SkyrimNet drops TalkToNPC (any owner) when a line ends. Re-registers ours if it is gone and the walker
+    // is not talking to someone else or mid-line. True if it was put back.
+    bool KeepApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target);
 }

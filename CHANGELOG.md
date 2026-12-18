@@ -17,6 +17,9 @@
 - **Arrival:** NPC pairs count as arrived within 280 units. SkyrimNet's walk package stops at 256, so pairs that
   stopped at about 240 used to time out with "did not arrive in time".
 - **Poll now** (Debug tab) always shows a popup: what started, or why nothing did.
+- **The talk package stays on:** SkyrimNet removes TalkToNPC from a speaker (whoever registered it) when their
+  line ends, so after one line the initiator wandered back to their own packages. SNCasual now puts it back
+  until the approach ends, unless they are mid-line or talking to someone else.
 - **SeverActions:** NPCs who are guarding someone or on a journey for SeverActions are left out, so an
   approach does not pull them away. On by default: *Skip SeverActions guards and travelers* under Participants.
 - **Flirty approach** (AI-driven, optional, off by default): opens with small talk, then a flirt push a

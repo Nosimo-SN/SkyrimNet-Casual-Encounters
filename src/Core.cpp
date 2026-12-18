@@ -1242,6 +1242,19 @@ namespace SNCasual
                     return false;
                 }
             }
+            // SkyrimNet drops the talk package from a speaker when their line ends; keep ours on until the approach ends.
+            if ((ap.stage != Approach::Stage::kWalking || inStage > 3.0) && _clock - ap.keptAt > 4.0) {
+                ap.keptAt = _clock;
+                for (const auto& [moverId, destId] : ap.Walks()) {
+                    auto* mover = Loaded(moverId);
+                    auto* dest = RE::TESForm::LookupByID<RE::TESObjectREFR>(destId);
+                    if (mover && dest && SkyrimNet::KeepApproach(mover, dest)) {
+                        ++ap.restores;
+                        logger::info("Approach #{}: {} lost the talk package (SkyrimNet ends it after a line); put back ({}x)", ap.id,
+                            NameOf(mover), ap.restores);
+                    }
+                }
+            }
             switch (ap.stage) {
             case Approach::Stage::kWalking:
                 if (!ap.evaluated) {

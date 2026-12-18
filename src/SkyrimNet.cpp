@@ -290,6 +290,35 @@ namespace SNCasual::SkyrimNet
                 RE::BSFixedString{ kOwner }, RE::BSFixedString{ "SNCasual approach" }, false));
     }
 
+    bool KeepApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target)
+    {
+        if (!g_available || !g_dialogueTarget || !a_walker || !a_target) {
+            return false;
+        }
+        // SkyrimNet's EndDialogue removes TalkToNPC/TalkToPlayer by name (any owner, reason "dialogue") and clears
+        // the linked ref when a speaker's line ends, so after one line our row is gone and the NPC wanders back
+        // to its own packages. Put it back, unless SkyrimNet's package is running or they talk to someone else.
+        const auto* pack = a_walker->GetCurrentPackage();
+        const auto* file = pack ? pack->GetFile(0) : nullptr;
+        if (file && file->GetFilename() == "SkyrimNet.esp"sv) {
+            return false;
+        }
+        if (const auto* linked = a_walker->GetLinkedRef(g_dialogueTarget); linked && linked != a_target) {
+            return false;
+        }
+        {
+            std::scoped_lock lock(g_speechLock);
+            if (g_audioPlaying.contains(a_walker->GetFormID())) {
+                return false;
+            }
+        }
+        if (!StartApproach(a_walker, a_target)) {
+            return false;
+        }
+        a_walker->EvaluatePackage();
+        return true;
+    }
+
     void EndApproach(RE::Actor* a_walker, RE::TESObjectREFR* a_target)
     {
         if (!g_available || !a_walker) {
