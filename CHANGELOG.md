@@ -2,6 +2,11 @@
 
 ## 0.9.2-beta (unreleased)
 
+- **SexLab is no longer required:** SexLab or OStim is enough. With only OStim, Classic scenes use it whatever
+  *Scene framework* says; creatures and *Respect orientation* need SexLab. The startup message now appears only
+  when both are missing, or when AI-driven mode has OStim but no OStimNet to start scenes.
+- **OStim solos** now open on a masturbation scene (they could start on an idle or a bath). OStim ships none, so
+  without an animation pack that adds them solos use SexLab, or are skipped when SexLab is not installed.
 - **One approach at a time** (AI-driven): new setting *Max approaches at once*, default 1. A new approach
   starts only after the current one ends in a scene, a "no" or a timeout, so two conversations no longer talk
   over each other in SkyrimNet's queue. Classic scenes and solos are not affected.

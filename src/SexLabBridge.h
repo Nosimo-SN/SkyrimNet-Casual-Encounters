@@ -34,7 +34,7 @@ namespace SNCasual
         // OStim.esp is loaded (after the data has loaded).
         static bool OStimLoaded();
         // Starts the scene in OStim through SNCasual_OStim; answers through OnSceneResult.
-        static bool StartOStimScene(std::uint32_t a_requestId, const std::vector<RE::Actor*>& a_actors, bool a_preferBed);
+        static bool StartOStimScene(std::uint32_t a_requestId, const std::vector<RE::Actor*>& a_actors, bool a_solo, bool a_preferBed);
         static SLGender GetGender(RE::Actor* a_actor);
         static bool IsCreature(RE::Actor* a_actor);
         static bool IsMaleLike(SLGender a_gender);

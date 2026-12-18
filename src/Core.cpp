@@ -192,6 +192,11 @@ namespace SNCasual
         return it != _cooldownUntil.end() && it->second > NowHours();
     }
 
+    bool Core::CanStartScenes() const
+    {
+        return SexLab::Found() || (_requirementsChecked && SexLab::OStimLoaded());
+    }
+
     void Core::Tick()
     {
         if (!_ready) {
@@ -222,7 +227,7 @@ namespace SNCasual
 
         UpdatePlace();
         const auto& s = Settings::Get();
-        if (!s.general.enabled || !SexLab::Found()) {
+        if (!s.general.enabled || !CanStartScenes()) {
             return;
         }
 
@@ -266,7 +271,7 @@ namespace SNCasual
             _lastPause.clear();
         }
         MarkDesperate(scan);
-        if (s.filters.respectOrientation) {
+        if (s.filters.respectOrientation && SexLab::Found()) {
             // SexLab's sexuality stat comes from Papyrus: ask for the aroused NPCs not known yet.
             std::vector<RE::Actor*> unknown;
             for (const auto& c : scan.eligible) {
@@ -602,11 +607,19 @@ namespace SNCasual
         const auto& actors = a_actors;
         const auto& loc = Settings::Get().location;
         const auto requestId = _nextRequest++;
-        // Scene framework: OStim when chosen (or Auto) and loaded, and nobody in the group is a
+        // Scene framework: OStim when chosen (or Auto, or SexLab is not installed) and loaded, and nobody in the group is a
         // creature (OStim has no creature scenes); otherwise SexLab. A failed OStim start falls back
         // to SexLab in OnSceneResult.
         const auto framework = Settings::Get().general.framework;
-        bool ostim = (framework == 1 || framework == 2) && SexLab::OStimLoaded();
+        bool ostim = (framework == 1 || framework == 2 || !SexLab::Found()) && SexLab::OStimLoaded();
+        if (!SexLab::Found()) {
+            if (!ostim || std::ranges::any_of(actors, [](RE::Actor* a) { return SexLab::IsCreature(a); })) {
+                return false;  // OStim only: no creature scenes
+            }
+            if (a_solo && !actors.empty() && _noOStimSolo[SexLab::IsMaleLike(SexLab::GetGender(actors.front()))]) {
+                return false;  // no solo animation installed
+            }
+        }
         if (ostim && std::ranges::any_of(actors, [](RE::Actor* a) { return SexLab::IsCreature(a); })) {
             logger::info("Scene #{}: a creature is in the group; OStim has no creature scenes, using SexLab", requestId);
             ostim = false;
@@ -614,7 +627,7 @@ namespace SNCasual
         if (framework == 1 && !SexLab::OStimLoaded()) {
             logger::info("Scene #{}: OStim is chosen but OStim.esp is not loaded; using SexLab", requestId);
         }
-        if (ostim ? !SexLab::StartOStimScene(requestId, actors, a_preferBed) :
+        if (ostim ? !SexLab::StartOStimScene(requestId, actors, a_solo, a_preferBed) :
                     !SexLab::StartScene(requestId, actors, a_solo, a_preferBed, loc.bedRadius)) {
             return false;
         }
@@ -749,6 +762,15 @@ namespace SNCasual
                     if (auto* a = Loaded(id)) {
                         actors.push_back(a);
                     }
+                }
+                if (!SexLab::Found()) {
+                    logger::info("Scene #{} was not started by OStim (code {})", a_requestId, a_threadId);
+                    if (it->solo && a_threadId == -4 && !actors.empty()) {
+                        _noOStimSolo[SexLab::IsMaleLike(SexLab::GetGender(actors.front()))] = true;
+                        logger::info("OStim has no solo animation for {}; no more solo scenes for that sex this session", NameOf(actors.front()));
+                    }
+                    _encounters.erase(it);
+                    return;
                 }
                 logger::info("Scene #{} was not started by OStim (code {}); trying SexLab", a_requestId, a_threadId);
                 it->ostim = false;
@@ -1804,7 +1826,11 @@ namespace SNCasual
         }
         _ignoreDelay = true;  // the debug poll skips the delay between scenes
         _pollNote.clear();
-        Poll();
+        if (CanStartScenes()) {
+            Poll();
+        } else {
+            _pollNote = SexLab::OStimLoaded() ? "Still starting up; try again in a few seconds" : "Neither SexLab nor OStim was found";
+        }
         _ignoreDelay = false;
         // A started approach or scene shows its own popup; otherwise say what the poll found.
         if (!_pollNote.empty()) {
@@ -1988,8 +2014,14 @@ namespace SNCasual
     {
         _requirementsChecked = true;
         std::vector<std::string> problems;
+        const auto& general = Settings::Get().general;
         if (!SexLab::Found()) {
-            problems.emplace_back("SexLab Framework was not found. SNCasual starts nothing without it.");
+            if (!SexLab::OStimLoaded()) {
+                problems.emplace_back("Neither SexLab Framework nor OStim Standalone was found. SNCasual needs one of them to start scenes.");
+            } else if (general.enabled && general.mode == static_cast<std::int32_t>(Mode::kAIDriven) && SkyrimNet::Available() &&
+                       !SexLab::OStimNetLoaded()) {
+                problems.emplace_back("AI-driven mode with OStim needs OStimNet to start scenes, and it was not found. Install it, or set Mode to Classic on the General tab.");
+            }
         } else if (_sexlabVersion > 0 && _sexlabVersion < kMinSexLabVersion) {
             problems.emplace_back(std::format("SexLab Framework is too old ({}; SNCasual needs 1.62 or newer).", _sexlabVersion));
         }
@@ -2000,7 +2032,11 @@ namespace SNCasual
             problems.push_back(ml);
         }
         if (problems.empty()) {
-            logger::info("Requirements check: SexLab {}, SkyrimNet and Magelight UI found", _sexlabVersion);
+            if (SexLab::Found()) {
+                logger::info("Requirements check: SexLab {}, SkyrimNet and Magelight UI found", _sexlabVersion);
+            } else {
+                logger::info("Requirements check: no SexLab, using OStim; SkyrimNet and Magelight UI found");
+            }
             return;
         }
         std::string text = "SkyrimNet Casual Encounters:";

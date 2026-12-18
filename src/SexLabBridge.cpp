@@ -1,4 +1,6 @@
 #include "SexLabBridge.h"
+
+#include "Arousal.h"
 #include <windows.h>
 
 namespace SNCasual
@@ -294,14 +296,14 @@ namespace SNCasual
         return g_sceneTypes;
     }
 
-    bool SexLab::StartOStimScene(std::uint32_t a_requestId, const std::vector<RE::Actor*>& a_actors, bool a_preferBed)
+    bool SexLab::StartOStimScene(std::uint32_t a_requestId, const std::vector<RE::Actor*>& a_actors, bool a_solo, bool a_preferBed)
     {
         auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
         if (!vm || a_actors.empty() || !OStimLoaded()) {
             return false;
         }
         std::vector<RE::Actor*> actors = a_actors;
-        auto* args = RE::MakeFunctionArguments(static_cast<std::int32_t>(a_requestId), std::move(actors), std::move(a_preferBed));
+        auto* args = RE::MakeFunctionArguments(static_cast<std::int32_t>(a_requestId), std::move(actors), std::move(a_solo), std::move(a_preferBed));
         RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
         const bool ok = vm->DispatchStaticCall("SNCasual_OStim"sv, "StartScene"sv, args, callback);
         if (!ok) {
@@ -357,6 +359,16 @@ namespace SNCasual
 
     void SexLab::RequestInit()
     {
+        // Without SexLab.esm (an OStim-only game) SNCasual_SexLab cannot link, so it is never called:
+        // the DLL says "not found" itself and looks up the arousal mod's faction here.
+        auto* dh = RE::TESDataHandler::GetSingleton();
+        if (dh && !dh->LookupModByName("SexLab.esm"sv)) {
+            SetForms(nullptr, nullptr, false);
+            Arousal::SetArousalModFaction(dh->LookupModByName("SexLabAroused.esm"sv) ?
+                                              dh->LookupForm<RE::TESFaction>(0x03FC36, "SexLabAroused.esm"sv) :
+                                              nullptr);
+            return;
+        }
         Dispatch("Init"sv, RE::MakeFunctionArguments());
     }
 }

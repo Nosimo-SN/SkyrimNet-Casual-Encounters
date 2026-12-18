@@ -79,7 +79,7 @@ namespace SNCasual
                     }
                 }
                 // Orientation from SexLab's sexuality stat; a desperate NPC may experiment when allowed.
-                if (f.respectOrientation && !(f.orientationExperiment && m->desperate)) {
+                if (f.respectOrientation && SexLab::Found() && !(f.orientationExperiment && m->desperate)) {
                     for (const auto* o : a_members) {
                         if (o != m && !o->isCreature && !Rules::OrientationAllows(m->gender, m->sexuality, o->gender)) {
                             logger::debug("{} (sexuality {}) is not interested in {}", m->actor->GetDisplayFullName(), m->sexuality, o->actor->GetDisplayFullName());

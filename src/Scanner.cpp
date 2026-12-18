@@ -549,7 +549,7 @@ namespace SNCasual
             }
 
             const bool creature = SexLab::IsCreature(a);
-            if (creature && !s.filters.creaturesAllowed) {
+            if (creature && (!s.filters.creaturesAllowed || !SexLab::Found())) {
                 Exclude(report, "creature", a);
                 return;
             }

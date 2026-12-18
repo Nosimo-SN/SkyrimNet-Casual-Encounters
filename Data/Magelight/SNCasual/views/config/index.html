@@ -161,8 +161,8 @@ const LOGLEVELS = [["0", "Trace"], ["1", "Debug"], ["2", "Info"], ["3", "Warning
 const TABS = [
   { id: "general", title: "General", lead: "Turn the mod on or off, pick how encounters start, and set optional hotkeys. Settings are saved with your game.", fields: [
     { key: "general.enabled", label: "Mod enabled", type: "toggle" },
-    { key: "general.mode", label: "Mode", type: "select", options: MODES, help: "AI-driven (the default): one NPC walks over and speaks to the other, and SkyrimNet SexLab decides whether a scene starts. It needs SkyrimNet; without it (or with one too old) SNCasual runs Classic. Classic: SNCasual starts the scene itself (SexLab or OStim, see Scene framework) and tells SkyrimNet. Solo scenes always run Classic." },
-    { key: "general.framework", label: "Scene framework", type: "select", options: [[0, "SexLab"], [1, "OStim"], [2, "Auto: OStim when loaded"]], requires: "ostimFound", requiresText: "OStim not loaded: SexLab is used", help: "Which framework Classic mode starts scenes in. Groups with a creature always use SexLab, and if OStim cannot start a scene SNCasual tries SexLab instead. AI-driven mode starts no scenes itself; scenes from either framework count." },
+    { key: "general.mode", label: "Mode", type: "select", options: MODES, help: "AI-driven (the default): one NPC walks over and speaks to the other, and SkyrimNet SexLab (or OStimNet) decides whether a scene starts. It needs SkyrimNet; without it (or with one too old) SNCasual runs Classic. Classic: SNCasual starts the scene itself (SexLab or OStim, see Scene framework) and tells SkyrimNet. Solo scenes always run Classic." },
+    { key: "general.framework", label: "Scene framework", type: "select", options: [[0, "SexLab"], [1, "OStim"], [2, "Auto: OStim when loaded"]], requires: "ostimFound", requiresText: "OStim not loaded: SexLab is used", disabledIf: () => !!meta.ostimFound && !meta.sexlabFound, disabledText: "SexLab not found: OStim is used", help: "Which framework Classic mode starts scenes in. Only one of the two has to be installed. Groups with a creature always use SexLab, and if OStim cannot start a scene SNCasual tries SexLab instead. AI-driven mode starts no scenes itself; scenes from either framework count." },
     { key: "general.arousalSource", label: "Arousal source", type: "select", options: SOURCES, help: "Reads SexLab Aroused or OSL Aroused when installed." },
     { key: "general.pollingInterval", label: "Polling interval", type: "range", min: 5, max: 300, step: 5, unit: "s", help: "How often nearby actors are checked." },
     { key: "general.cooldownMinutes", label: "Cooldown after a scene", type: "range", min: 0, max: 600, step: 5, unit: " game min" },
@@ -230,10 +230,10 @@ const TABS = [
     { key: "filters.excludedRaces", label: "Excluded races", type: "list", help: "Race editor IDs, one per line." },
     { key: "filters.excludedFactions", label: "Excluded factions", type: "list", help: "One per line as Plugin.esp|0x123456 (the faction's id inside its plugin)." },
     { key: "filters.respectMarriage", label: "Respect marriages", type: "toggle", help: "Married NPCs only pair with their spouse. Only vanilla marriages are detected (spouse relationships, and your own spouse from the vanilla wedding). Marriages added by mods, such as polygamy mods for the player, may not be. Your own choices are never limited." },
-    { key: "filters.respectOrientation", label: "Respect orientation", type: "toggle", help: "Uses SexLab's sexuality stat (straight, bisexual, gay; works with base SexLab and SexLab P+). NPCs SexLab has no history for count as straight. OStim has no orientation of its own, so SexLab's stat is used whichever framework starts the scene." },
+    { key: "filters.respectOrientation", label: "Respect orientation", type: "toggle", requires: "sexlabFound", requiresText: "needs SexLab", help: "Uses SexLab's sexuality stat (straight, bisexual, gay; works with base SexLab and SexLab P+). NPCs SexLab has no history for count as straight. OStim has no orientation of its own, so SexLab's stat is used whichever framework starts the scene." },
     { key: "filters.orientationExperiment", label: "Experiment when desperate", type: "toggle", disabledIf: d => !d.filters?.respectOrientation, disabledText: "needs Respect orientation", help: "Off: strict. On: a very desperate NPC may pair outside their orientation (AI-driven: one rejection short of going solo; Classic: halfway to going solo)." },
     { key: "filters.locationBlacklist", label: "Location blacklist", type: "list", addCurrent: true, help: "Nothing starts in these places. One per line: a location type keyword (LocTypeTemple, LocTypeJail, LocTypeInn, LocTypeCastle for palaces and Jarls' keeps...), or a place added with the button (Plugin.esp|0x123456 ; name). Text after ; is only a label." },
-    { key: "filters.creaturesAllowed", label: "Creatures allowed", type: "toggle", help: "Also needs creature animations enabled in SexLab." },
+    { key: "filters.creaturesAllowed", label: "Creatures allowed", type: "toggle", requires: "sexlabFound", requiresText: "needs SexLab", help: "Also needs creature animations enabled in SexLab." },
     { key: "filters.creatureArousal", label: "Creature arousal threshold", type: "range", min: 0, max: 100, step: 1 },
     { key: "filters.noCreaturesWithMales", label: "No creatures with males", type: "toggle" },
     { key: "location.pauseNearChildren", label: "No pairing around children", type: "toggle", help: "While any child is within the scan radius, SNCasual starts nothing: no pairs, no solos, no AI approaches. An approach still walking over is called off if a child comes near. Children are never participants, whatever this says." }
@@ -337,7 +337,7 @@ function refreshFooter() {
 function renderHeader() {
   document.getElementById("version").textContent = meta.version ? "v" + meta.version : "";
   const chips = [
-    [meta.sexlabFound ? "SexLab found" : "SexLab not found", meta.sexlabFound ? "ok" : "bad"],
+    meta.sexlabFound ? ["SexLab found", "ok"] : meta.ostimFound ? ["OStim found", "ok"] : ["No SexLab or OStim", "bad"],
     [meta.usingArousalMod ? "Arousal: mod" : "Arousal: built-in", meta.arousalModFound ? "ok" : ""],
     [meta.skyrimnetFound ? "SkyrimNet found" : "SkyrimNet not found", meta.skyrimnetFound ? "ok" : "bad"]
   ];
@@ -481,7 +481,7 @@ function renderDebug(main) {
   const poll = document.createElement("button"); poll.className = "btn"; const aiMode = getPath(saved, "general.mode") === 1;  // the DLL polls with the saved settings
   const modeUnsaved = getPath(draft, "general.mode") !== getPath(saved, "general.mode");
   poll.textContent = "Run one poll now (" + (aiMode ? "AI-driven" : "Classic") + ")";
-  poll.title = "Ignores the delay between scenes. Uses the saved Mode: " + (aiMode ? "a pair starts an approach (walk over, then a prompt); SNCasual never starts the scene" : "SNCasual starts the SexLab scene") + ". Solo scenes always run Classic." + (modeUnsaved ? " You changed Mode but have not saved it yet." : "");
+  poll.title = "Ignores the delay between scenes. Uses the saved Mode: " + (aiMode ? "a pair starts an approach (walk over, then a prompt); SNCasual never starts the scene" : "SNCasual starts the scene") + ". Solo scenes always run Classic." + (modeUnsaved ? " You changed Mode but have not saved it yet." : "");
   if (modeUnsaved) poll.textContent += " - save to use the new mode";
   poll.addEventListener("click", () => ml.send("sncasual_debug", { cmd: "poll" }));
   const clear = document.createElement("button"); clear.className = "btn"; clear.textContent = "Clear SNCasual bonds";
@@ -499,7 +499,7 @@ bar.appendChild(scan); bar.appendChild(poll); bar.appendChild(toastBtn); bar.app
   const d = lastDebug;
   const info = document.createElement("p"); info.className = "help";
   info.textContent = `Scanned ${d.scanned}, eligible ${d.eligible.length}, active scenes ${d.activeEncounters}, arousal source: ${d.arousalSource}` +
-    (d.childNearby ? ", PAUSED: child nearby (" + d.childNearby + ")" : "") + (d.playerInScene ? ", player in a scene" : "") + (d.sexlabFound ? "" : ", SEXLAB NOT FOUND") +
+    (d.childNearby ? ", PAUSED: child nearby (" + d.childNearby + ")" : "") + (d.playerInScene ? ", player in a scene" : "") + (d.sexlabFound || d.ostimFound ? "" : ", NO SEXLAB OR OSTIM") +
     (d.skyrimNetFound ? ", SkyrimNet found" : ", SkyrimNet not found") + (d.aiDriven && !d.skyrimNetFound ? " (AI-driven runs as Classic)" : "") +
     (d.paused ? ", PAUSED: " + d.paused : "") + (d.blacklistedHere ? ", you are in a blacklisted place (" + d.blacklistedHere + ")" : "") +
     (d.consentPending ? ", waiting for your Yes/No" : "") + (d.excludedByMods ? ", " + d.excludedByMods + " actor(s) excluded by other mods" : "");
@@ -715,7 +715,8 @@ ml.on("sncasual_state", (t) => {
   const d = parse(t);
   adopt(d.settings); defaults = d.defaults; meta = d.meta || {};
   renderHeader(); renderTabs(); renderContent(); refreshFooter();
-  if (!dirty()) setMsg(meta.sexlabFound ? "" : "SexLab was not found. Check that SexLab is installed and enabled.", meta.sexlabFound ? "" : "bad");
+  const framework = meta.sexlabFound || meta.ostimFound;
+  if (!dirty()) setMsg(framework ? "" : "Neither SexLab nor OStim was found. One of them must be installed and enabled.", framework ? "" : "bad");
 });
 ml.on("sncasual_saved", (t) => {
   const d = parse(t);

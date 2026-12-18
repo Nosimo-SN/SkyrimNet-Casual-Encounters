@@ -37,16 +37,16 @@ Magelight UI's launcher (or set *Open settings hotkey* on the General tab).
 | Mod | Why |
 | --- | --- |
 | SKSE + Address Library for SKSE Plugins | The DLL. Use the builds made for your game version. Skyrim 1.7.104 needs SNCasual 0.9.1 or newer and an Address Library release that includes `versionlib-1-7-104-0.bin` |
-| SexLab Framework 1.62 or newer (SexLab P+ should work, untested) | Scenes, genders, sexuality stat. Required even when OStim starts the scenes |
+| SexLab Framework 1.62 or newer (SexLab P+ should work, untested) **or** OStim Standalone 7 or newer | Starts the scenes. One of them is enough; with both, pick under *Scene framework*. See [OStim](#ostim) for what needs SexLab |
 | Magelight UI 1.11.0 or newer | The settings page, popups and the consent box |
 | SkyrimNet (C++ API v11 or newer) | AI-driven mode and SkyrimNet events. Without it, Classic still works |
 | powerofthree's Papyrus Extender | The AI-driven walk-over (SkyrimNet already needs it) |
 | SkyrimNet SexLab | Recommended: narrates scenes, and in AI-driven mode its sex action starts them |
 | SexLab Aroused or OSL Aroused | Optional. Read when found; otherwise SNCasual's built-in arousal is used |
 | SexLab Eager NPCs (SLEN) | Optional. When found, scenes with you use SLEN's relationship roll and message |
-| OStim Standalone | Optional. Classic mode can start scenes in it; OStimNet can start them in AI-driven mode |
+| OStimNet | Needed for OStim scenes in AI-driven mode |
 
-About 10 seconds after a save loads, SNCasual checks for SexLab, SkyrimNet and Magelight UI. If one is
+About 10 seconds after a save loads, SNCasual checks for SexLab or OStim, SkyrimNet and Magelight UI. If one is
 missing or too old it shows one message box per session and writes the details to `SNCasual.log`.
 
 ## How it works
@@ -200,6 +200,11 @@ No ESP needed:
 With *Scene framework* set to OStim (or Auto), Classic mode starts scenes through OStim's thread
 builder. Groups with a creature always use SexLab, and if OStim cannot start a scene SNCasual tries
 SexLab. OStim scenes count as busy in both modes. Players have confirmed it works; please report problems.
+
+**Without SexLab**, OStim is used whatever *Scene framework* says. Creatures are left out, *Respect
+orientation* has no effect (its stat comes from SexLab; *Skip same sex* still works), and solo scenes
+need an OStim animation pack with masturbation scenes, because OStim itself ships none. AI-driven mode needs
+OStimNet to start scenes; without it, use Classic.
 
 With **OStimNet** in AI-driven mode, any OStim scene with both of them counts as success, a hug, kiss or
 dance included (the log names the type). When OStimNet's LLM evaluation accepts a scene, SNCasual waits

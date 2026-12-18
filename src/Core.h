@@ -228,6 +228,9 @@ namespace SNCasual
         };
         std::optional<Consent> _consent;  // a Classic scene with the player waiting for their Yes/No
         std::int32_t _sexlabVersion{ 0 };
+        // A scene framework is ready: SexLab, or OStim alone once SexLab had its chance to answer.
+        bool CanStartScenes() const;
+        bool _noOStimSolo[2]{ false, false };  // OStim-only: no solo animation for this sex (0 female, 1 male) this session
         bool _requirementsChecked{ false };
         double _readyAt{ 0.0 };
         std::string _lastPause;  // last pause reason logged (logged once per change)
