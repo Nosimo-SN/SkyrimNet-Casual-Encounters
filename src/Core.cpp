@@ -19,6 +19,7 @@ namespace SNCasual
         constexpr std::size_t kMaxSolosPerCheck = 2;
     constexpr double kSceneFailGraceSeconds = 20.0;  // after SkyrimNet SexLab's lock ends, time for the scene to show up
     constexpr double kOStimNetStartSeconds = 120.0;  // after OStimNet accepts, how long its scene may take to start
+    constexpr double kStallSeconds = 30.0;  // flirty: this long without a word from the pair sends the next push early
     constexpr double kStillTalkingSeconds = 20.0;    // a line this recent counts as an ongoing conversation
         constexpr double kQuietSeconds = 8.0;  // no SkyrimNet line for this long = its queue is clear
         constexpr std::int32_t kMinSexLabVersion = 16200;  // SexLabUtil.GetVersion() of SexLab 1.62
@@ -1308,19 +1309,36 @@ namespace SNCasual
                     if (ap.pushesDone < pushes.size()) {
                         const auto& push = pushes[ap.pushesDone];
                         const auto n = ap.pushesDone + 1;
+                        // Flirty stall rescue: they talked, then went quiet for kStallSeconds with a push still to
+                        // come (a side conversation took over, or they ran out of things to say). Send it now, spoken.
+                        const auto stallFrom = std::chrono::steady_clock::now() - std::chrono::seconds(static_cast<int>(kStallSeconds));
+                        const bool stalled = ai.flirtyApproach && !push.text.empty() && SkyrimNet::SpokeSince(ap.walker, ap.promptedAt) &&
+                                             inStage > kStallSeconds && (ap.lastPushAt < 0.0 || _clock - ap.lastPushAt > kStallSeconds) &&
+                                             std::ranges::none_of(group, [&](RE::Actor* a) { return SkyrimNet::SpokeSince(a->GetFormID(), stallFrom); });
                         if (push.text.empty()) {
                             ap.pushesDone = n;
-                        } else if (inStage > watch * push.at && SkyrimNet::SpokeSince(ap.walker, ap.promptedAt)) {
-                            if (!push.speaks) {
+                        } else if (stalled && inStage <= watch * push.at) {
+                            if (SkyrimNet::SecondsSinceAnyLine() >= 3.0 && TakeLlmCall()) {
                                 ap.pushesDone = n;
+                                ap.lastPushAt = _clock;
+                                if (SkyrimNet::Prompt(push.text, walker, target, group)) {
+                                    logger::info("Approach #{}: quiet for {:.0f}s; {} nudged early ({} of {}, narration)", ap.id, kStallSeconds, NameOf(walker), n, pushes.size());
+                                }
+                            }
+                        } else if (inStage
+ > watch * push.at && SkyrimNet::SpokeSince(ap.walker, ap.promptedAt)) {
+                            if (!push.speaks && !stalled) {
+                                ap.pushesDone = n;
+                                ap.lastPushAt = _clock;
                                 if (SkyrimNet::ContextEvent(push.text, walker, target, group)) {
                                     logger::info("Approach #{}: {} nudged ({} of {}, event)", ap.id, NameOf(walker), n, pushes.size());
                                 }
-                            } else if (inStage > watch * (push.at + 0.25)) {
+                            } else if (inStage > watch * (push.at + 0.25) && !stalled) {
                                 ap.pushesDone = n;
                                 logger::debug("Approach #{}: no quiet moment for nudge {}; skipped", ap.id, n);
                             } else if (SkyrimNet::SecondsSinceAnyLine() >= 3.0 && TakeLlmCall()) {
                                 ap.pushesDone = n;
+                                ap.lastPushAt = _clock;
                                 if (SkyrimNet::Prompt(push.text, walker, target, group)) {
                                     logger::info("Approach #{}: {} nudged ({} of {}, narration)", ap.id, NameOf(walker), n, pushes.size());
                                 }

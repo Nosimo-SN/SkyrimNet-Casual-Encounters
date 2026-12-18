@@ -178,7 +178,7 @@ namespace SNCasual
         std::string flirtyAwarenessText{ "{initiator} is drawn to {partner} and would like to get to know them better." };
         std::string flirtyOpenText{ "{initiator} walks up to {partner} and strikes up a friendly conversation." };
         std::string flirtyEarlyText{ "{initiator} lets the conversation turn flirtatious: a compliment, a lingering look, a little teasing." };  // a quarter through the wait
-        bool flirtyEarlySpeaks{ false };
+        bool flirtyEarlySpeaks{ true };
         std::string flirtyLateText{ "{initiator} makes their interest in {partner} plain and propositions them." };  // three quarters through
         bool flirtyLateSpeaks{ true };
     };

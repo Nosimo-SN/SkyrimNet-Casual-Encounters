@@ -95,6 +95,7 @@ namespace SNCasual
             double stageAt{ 0.0 };
             bool evaluated{ false };
             bool retried{ false };  // the prompt was sent a second time
+            double lastPushAt{ -1.0 };   // when the last nudge went out (stall rescue spacing)
             std::uint32_t pushesDone{ 0 };  // nudges sent (or skipped) so far: the halfway one, or the flirty ones
             bool lockSeen{ false };      // SkyrimNet SexLab claimed the actors for a scene (an action was chosen)
             double lockLostAt{ -1.0 };   // when that claim ended without a scene showing up yet
