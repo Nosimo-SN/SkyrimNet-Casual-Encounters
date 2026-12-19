@@ -27,6 +27,10 @@
   and the wait starts over. *AI-driven: NPCs may go somewhere private* and *private spot text* on the AI tab.
   The spot is within 1500 units; the walk is kept going through every line, and if someone is still stuck after
   the private walk timeout plus 30 s, everyone gathers around whoever got closest before the cue is spoken.
+  Someone who arrives first may drift or sit down nearby; that no longer holds the others up.
+- **Lost cues:** SkyrimNet drops a narration that waits more than 15 seconds behind other talk, so in a busy inn
+  the private spot cue and the nudges could vanish unspoken. The private cue now waits for a gap, and any of
+  them that gets no line within 20 seconds is sent again (twice at most).
 - **The talk package stays on:** SkyrimNet removes TalkToNPC from a speaker (whoever registered it) when their
   line ends, so after one line the initiator wandered back to their own packages. SNCasual now puts it back
   until the approach ends, unless they are mid-line or talking to someone else.

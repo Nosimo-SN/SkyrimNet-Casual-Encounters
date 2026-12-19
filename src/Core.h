@@ -110,6 +110,13 @@ namespace SNCasual
             RE::FormID privateBy{ 0 };     // who picked it; speaks on arrival
             bool privateArrived{ false };
             bool privateRegroup{ false };  // the walk timed out: privateSpot is now the member who got closest
+            std::vector<RE::FormID> privateSeen;  // members who have been at the spot (its package then sandboxes, so they may drift or sit)
+            double privateReadyAt{ -1.0 };        // everyone is there; waiting for a gap in the talk
+            std::string cueText;        // a narration sent after the opening, until its speaker answers it
+            RE::FormID cueBy{ 0 };
+            double cueAt{ -1.0 };
+            std::uint32_t cueResends{ 0 };
+            std::chrono::steady_clock::time_point cueSince{};
             double keptAt{ -1.0 };      // last check that the walkers still run the talk package
             std::uint32_t restores{ 0 };  // times it was put back after SkyrimNet dropped it
             std::string heldBy;        // the other mod's package that kept the walker from walking, if that ended it

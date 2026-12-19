@@ -24,6 +24,8 @@ namespace SNCasual
     constexpr double kStallSeconds = 30.0;  // flirty: this long without a word from the pair sends the next push early
     constexpr double kStillTalkingSeconds = 20.0;    // a line this recent counts as an ongoing conversation
         constexpr double kQuietSeconds = 8.0;  // no SkyrimNet line for this long = its queue is clear
+        constexpr double kCueWaitSeconds = 45.0;    // longest wait for a gap before the private spot cue goes out anyway
+        constexpr double kCueAnswerSeconds = 20.0;  // no line by then: SkyrimNet dropped the cue (it drops them after 15 s)
         constexpr std::int32_t kMinSexLabVersion = 16200;  // SexLabUtil.GetVersion() of SexLab 1.62
 
         std::string JoinNames(const std::vector<RE::Actor*>& a_actors)
@@ -1134,6 +1136,14 @@ namespace SNCasual
         }
         const auto& ai = Settings::Get().ai;
         std::vector<std::pair<Approach, std::pair<bool, const char*>>> ended;
+        // Remembers a narration until its speaker answers, so one SkyrimNet dropped can be sent again.
+        auto noteCue = [this](Approach& a_ap, const std::string& a_text, RE::Actor* a_by) {
+            a_ap.cueText = a_text;
+            a_ap.cueBy = a_by->GetFormID();
+            a_ap.cueAt = _clock;
+            a_ap.cueResends = 0;
+            a_ap.cueSince = std::chrono::steady_clock::now();
+        };
         std::erase_if(_approaches, [&](Approach& ap) {
             auto* walker = Loaded(ap.walker);
             auto* target = Loaded(ap.target);
@@ -1378,14 +1388,26 @@ namespace SNCasual
                 if (ap.privateSpot && !ap.privateArrived) {
                     // GoSomewherePrivate: walk there first, then the one who picked it speaks and the wait starts over.
                     auto* spot = RE::TESForm::LookupByID<RE::TESObjectREFR>(ap.privateSpot);
-                    const bool there = spot && std::ranges::all_of(group, [&](RE::Actor* a) {
-                        return a->GetPosition().GetDistance(spot->GetPosition()) <= kTalkToNpcArrival;
-                    });
-                    if (!there && spot && inStage < (ap.privateRegroup ? 30.0 : Settings::Get().location.privateWalkTimeout + 30.0)) {
+                    bool there = spot != nullptr;  // everyone is at the spot right now
+                    bool been = spot != nullptr;   // everyone has been there, though some may have drifted off or sat down
+                    if (spot) {
+                        for (auto* a : group) {
+                            const bool at = a->GetPosition().GetDistance(spot->GetPosition()) <= kTalkToNpcArrival;
+                            const bool seen = std::ranges::find(ap.privateSeen, a->GetFormID()) != ap.privateSeen.end();
+                            if (at && !seen && !ap.privateRegroup) {
+                                ap.privateSeen.push_back(a->GetFormID());
+                                logger::info("Approach #{}: {} reached the private spot after {:.0f}s", ap.id, NameOf(a), inStage);
+                            }
+                            there = there && at;
+                            been = been && (at || seen);
+                        }
+                    }
+                    if (!there && spot && (!been || ap.privateRegroup) && inStage < (ap.privateRegroup ? 30.0 : Settings::Get().location.privateWalkTimeout + 30.0)) {
                         break;
                     }
                     if (!there && spot && !ap.privateRegroup) {
-                        // Someone is stuck (stairs, a door, a crowd): everyone gathers around whoever got closest,
+                        // Someone is stuck (stairs, a door, a crowd), or arrived first and wandered off or sat down
+                        // (the walk package sandboxes within 512 units once there): everyone gathers around whoever got closest,
                         // so the scene does not start with one of them across the room.
                         RE::Actor* lead = nullptr;
                         float best = std::numeric_limits<float>::max();
@@ -1404,11 +1426,24 @@ namespace SNCasual
                         ap.keptAt = -1.0;
                         for (const auto& [moverId, destId] : ap.Walks()) {
                             if (auto* mover = Loaded(moverId)) {
+                                const auto* state = mover->AsActorState();
+                                if (state && state->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
+                                    mover->StopInteractingQuick(true);  // TalkToNPC waits while its actor sits
+                                    logger::info("Approach #{}: {} gets up to join {}", ap.id, NameOf(mover), NameOf(lead));
+                                }
                                 SkyrimNet::StartApproach(mover, lead);
                                 mover->EvaluatePackage();
                             }
                         }
-                        logger::info("Approach #{}: not everyone made it; gathering around {} instead", ap.id, NameOf(lead));
+                        logger::info("Approach #{}: {}; gathering around {} instead", ap.id,
+                            been ? "everyone arrived, but not at the same time" : "not everyone made it", NameOf(lead));
+                        break;
+                    }
+                    // SkyrimNet drops a narration that waits more than 15 seconds behind other talk: send it in a gap.
+                    if (ap.privateReadyAt < 0.0) {
+                        ap.privateReadyAt = _clock;
+                    }
+                    if (SkyrimNet::SecondsSinceAnyLine() < 1.5 && _clock - ap.privateReadyAt < kCueWaitSeconds) {
                         break;
                     }
                     if (!TakeLlmCall()) {
@@ -1419,13 +1454,39 @@ namespace SNCasual
                     auto* speaker = by ? by : walker;
                     auto* partner = speaker == target ? walker : target;
                     logger::info("Approach #{}: {} the private spot", ap.id, there ? "everyone reached" : "took too long walking to");
-                    SkyrimNet::Prompt(Fill(ai.privateArrivalText, speaker, partner, group), speaker, partner, group);
+                    const auto arrivalText = Fill(ai.privateArrivalText, speaker, partner, group);
+                    if (SkyrimNet::Prompt(arrivalText, speaker, partner, group)) {
+                        noteCue(ap, arrivalText, speaker);
+                    }
                     ap.stageAt = _clock;
                     ap.promptedAt = std::chrono::steady_clock::now();
                     ap.pushesDone = 99;  // the build-up is done; now it is up to them
                     ap.extended = false;
                     ap.retried = true;  // no second opening line if the initiator stays quiet from here
                     break;
+                }
+                // A cue nobody answered was dropped by SkyrimNet (others held the floor): send it again in a gap.
+                if (!ap.cueText.empty()) {
+                    auto* by = Loaded(ap.cueBy);
+                    if (!by || SkyrimNet::SpokeSince(ap.cueBy, ap.cueSince)) {
+                        ap.cueText.clear();
+                    } else if (_clock - ap.cueAt > kCueAnswerSeconds) {
+                        if (ap.cueResends >= 2 || _clock - ap.cueAt > kCueAnswerSeconds + 60.0) {  // or no gap for a minute
+                            logger::info("Approach #{}: {} never answered the cue", ap.id, NameOf(by));
+                            ap.cueText.clear();
+                        } else if (SkyrimNet::SecondsSinceAnyLine() >= 1.5 && TakeLlmCall()) {
+                            ++ap.cueResends;
+                            ap.cueAt = _clock;
+                            SkyrimNet::Prompt(ap.cueText, by, by == target ? walker : target, group);
+                            logger::info("Approach #{}: {} did not get to speak; cue sent again ({} of 2)", ap.id, NameOf(by), ap.cueResends);
+                            if (ap.privateArrived) {
+                                ap.stageAt = _clock;  // the wait starts when they can actually talk
+                            }
+                        }
+                    }
+                    if (!ap.cueText.empty()) {
+                        break;
+                    }
                 }
                 // Nudges for a conversation that is going somewhere. Classic: one halfway, telling the initiator
                 // to make their move. Flirty: a quarter through (flirt) and three quarters through (proposition).
@@ -1462,11 +1523,11 @@ namespace SNCasual
                                 ap.pushesDone = n;
                                 ap.lastPushAt = _clock;
                                 if (SkyrimNet::Prompt(push.text, walker, target, group)) {
+                                    noteCue(ap, push.text, walker);
                                     logger::info("Approach #{}: quiet for {:.0f}s; {} nudged early ({} of {}, narration)", ap.id, kStallSeconds, NameOf(walker), n, pushes.size());
                                 }
                             }
-                        } else if (inStage
- > watch * push.at && SkyrimNet::SpokeSince(ap.walker, ap.promptedAt)) {
+                        } else if (inStage > watch * push.at && SkyrimNet::SpokeSince(ap.walker, ap.promptedAt)) {
                             if (!push.speaks && !stalled) {
                                 ap.pushesDone = n;
                                 ap.lastPushAt = _clock;
@@ -1480,6 +1541,7 @@ namespace SNCasual
                                 ap.pushesDone = n;
                                 ap.lastPushAt = _clock;
                                 if (SkyrimNet::Prompt(push.text, walker, target, group)) {
+                                    noteCue(ap, push.text, walker);
                                     logger::info("Approach #{}: {} nudged ({} of {}, narration)", ap.id, NameOf(walker), n, pushes.size());
                                 }
                             }
@@ -1600,6 +1662,7 @@ namespace SNCasual
         ap.privateSpot = spot.ref->GetFormID();
         ap.privateBy = a_actor;
         ap.privateArrived = false;
+        ap.cueText.clear();  // an unanswered nudge is moot now
         ap.stage = Approach::Stage::kPrompted;
         ap.stageAt = _clock;
         ap.keptAt = -1.0;
