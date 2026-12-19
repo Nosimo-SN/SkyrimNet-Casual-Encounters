@@ -45,6 +45,9 @@ namespace SNCasual
         bool bed{ false };
         std::int32_t bystanders{ 0 };  // other NPCs (and the player) near the spot
         std::int32_t here{ 0 };        // the same count where the initiator stands
+        std::int32_t viewers{ 0 };      // people who can see the spot (walls and closed doors block)
+        std::int32_t viewersHere{ 0 };  // the same where the initiator stands
+        bool alreadyPrivate{ false };   // no spot needed: nobody can see them where they are
         float distance{ 0.0f };        // from the initiator
         std::string why;               // when there is no spot: why not
     };

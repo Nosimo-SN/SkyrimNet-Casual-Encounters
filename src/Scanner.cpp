@@ -231,9 +231,62 @@ namespace SNCasual
         return count;
     }
 
+    namespace
+    {
+        // People within a_radius with a clear line from their head to a_point. Walls, floors and closed doors block;
+        // other people do not. Stops counting at a_limit. Without physics data everyone in range counts.
+        std::int32_t CountViewers(RE::bhkWorld* a_world, const RE::NiPoint3& a_point, float a_radius,
+            const std::vector<RE::Actor*>& a_ignore, std::int32_t a_limit)
+        {
+            std::int32_t count = 0;
+            auto* lists = RE::ProcessLists::GetSingleton();
+            if (!lists) {
+                return 0;
+            }
+            const float scale = RE::bhkWorld::GetWorldScale();
+            auto consider = [&](RE::Actor* a) {
+                if (!a || count >= a_limit || a->IsDead() || !a->Is3DLoaded() || a->IsDisabled() || !a->HasKeywordString("ActorTypeNPC"sv) ||
+                    std::ranges::find(a_ignore, a) != a_ignore.end()) {
+                    return;
+                }
+                auto eye = a->GetPosition();
+                if (eye.GetDistance(a_point) > a_radius) {
+                    return;
+                }
+                const auto* state = a->AsActorState();
+                eye.z += state && state->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal ? 80.0f : 115.0f;
+                if (a_world) {
+                    RE::bhkPickData pick;
+                    pick.rayInput.from = RE::hkVector4(eye.x * scale, eye.y * scale, eye.z * scale, 0.0f);
+                    pick.rayInput.to = RE::hkVector4(a_point.x * scale, a_point.y * scale, a_point.z * scale, 0.0f);
+                    pick.rayInput.enableShapeCollectionFilter = false;
+                    pick.rayInput.filterInfo.filter = 0;
+                    pick.rayInput.filterInfo.SetCollisionLayer(RE::COL_LAYER::kLOS);
+                    a_world->PickObject(pick);
+                    if (pick.rayOutput.HasHit() && pick.rayOutput.hitFraction < 0.97f) {
+                        const auto layer = pick.rayOutput.rootCollidable->GetCollisionLayer();
+                        if (layer != RE::COL_LAYER::kBiped && layer != RE::COL_LAYER::kBipedNoCC && layer != RE::COL_LAYER::kDeadBip &&
+                            layer != RE::COL_LAYER::kCharController) {
+                            return;  // something solid is in the way
+                        }
+                    }
+                }
+                ++count;
+            };
+            for (auto& handle : lists->highActorHandles) {
+                consider(handle.get().get());
+            }
+            consider(RE::PlayerCharacter::GetSingleton());
+            return count;
+        }
+    }
+
     PrivateSpot Scanner::FindPrivateSpot(const std::vector<RE::Actor*>& a_actors, float a_maxRadius, float a_maxRise)
     {
         constexpr float kPrivacyRadius = 1000.0f;  // who counts as nearby
+        constexpr float kViewRadius = 2000.0f;     // who could see them
+        constexpr float kViewHeight = 90.0f;       // standing next to it, above the furniture itself
+        constexpr std::int32_t kMaxViewers = 2;    // a spot more people can see is not private
         constexpr float kMinMove = 300.0f;         // closer than this is not worth a walk
         constexpr std::size_t kMaxCandidates = 600;
         PrivateSpot best;
@@ -250,6 +303,18 @@ namespace SNCasual
         best.here = CountBystanders(center, kPrivacyRadius, a_actors);
         if (best.here == 0) {
             best.why = "nobody else nearby already";
+            best.alreadyPrivate = true;
+            return best;
+        }
+        auto* world = cell->GetbhkWorld();
+        std::optional<RE::BSReadLockGuard> worldLock;
+        if (world) {
+            worldLock.emplace(world->worldLock);
+        }
+        best.viewersHere = CountViewers(world, { center.x, center.y, center.z + kViewHeight }, kViewRadius, a_actors, 1000);
+        if (best.viewersHere == 0) {
+            best.why = "nobody can see them already";
+            best.alreadyPrivate = true;
             return best;
         }
         const bool interior = cell->IsInteriorCell();
@@ -279,7 +344,7 @@ namespace SNCasual
         }
 
         std::size_t seen = 0;
-        float bestKey = std::numeric_limits<float>::max();
+        double bestKey = std::numeric_limits<double>::max();
         tes->ForEachReferenceInRange(initiator, radius, [&](RE::TESObjectREFR* a_ref) {
             if (++seen > kMaxCandidates * 20) {
                 return RE::BSContainer::ForEachResult::kStop;
@@ -315,22 +380,26 @@ namespace SNCasual
                 return RE::BSContainer::ForEachResult::kContinue;  // another floor or a rooftop: often no way up
             }
             const auto count = CountBystanders(pos, kPrivacyRadius, a_actors);
-            if (count >= best.here) {
+            // Fewer people must see it than see them now, and no more than kMaxViewers.
+            const auto limit = std::min(best.viewersHere, kMaxViewers + 1);
+            const auto viewers = CountViewers(world, { pos.x, pos.y, pos.z + kViewHeight }, kViewRadius, a_actors, limit);
+            if (viewers >= limit) {
                 return RE::BSContainer::ForEachResult::kContinue;
             }
-            // Fewest people first; then a bed (when beds are preferred); then the shorter walk.
-            const float key = static_cast<float>(count) * 1.0e6f + ((bed && l.preferBeds) ? 0.0f : 1.0e5f) + distance;
+            // Fewest people who can see it; then a bed (when beds are preferred); then fewest nearby; then the shorter walk.
+            const double key = viewers * 1.0e7 + ((bed && l.preferBeds) ? 0.0 : 5.0e6) + count * 1.0e4 + distance;
             if (key < bestKey) {
                 bestKey = key;
                 best.ref = a_ref;
                 best.bed = bed;
                 best.bystanders = count;
+                best.viewers = viewers;
                 best.distance = distance;
             }
             return RE::BSContainer::ForEachResult::kContinue;
         });
         if (!best.ref) {
-            best.why = std::format("no quieter spot within {:.0f} units{}", radius, withFollower ? " (a follower keeps it close to the player)" : "");
+            best.why = std::format("no spot out of sight within {:.0f} units; {} people can see them here{}", radius, best.viewersHere, withFollower ? " (a follower keeps it close to the player)" : "");
         }
         return best;
     }

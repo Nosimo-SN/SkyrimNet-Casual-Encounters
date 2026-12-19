@@ -693,8 +693,9 @@ namespace SNCasual
         }
         _privateWalks.push_back(std::move(walk));
         _lastLaunchAt = _clock;
-        logger::info("Private walk #{}: {} head for {} {:08X} {:.0f} units away ({} nearby there, {} here)", _privateWalks.back().id,
-            JoinNames(a_actors), spot.bed ? "a bed" : "a quieter spot", spot.ref->GetFormID(), spot.distance, spot.bystanders, spot.here);
+        logger::info("Private walk #{}: {} head for {} {:08X} {:.0f} units away ({} can see it, {} nearby there; {} and {} here)", _privateWalks.back().id,
+            JoinNames(a_actors), spot.bed ? "a bed" : "a quieter spot", spot.ref->GetFormID(), spot.distance, spot.viewers, spot.bystanders,
+            spot.viewersHere, spot.here);
         return true;
     }
 
@@ -1646,7 +1647,7 @@ namespace SNCasual
         auto* other = group.size() > 1 ? group[1] : nullptr;
         if (!spot.ref) {
             logger::info("Approach #{}: {} picked GoSomewherePrivate, but there is no better spot ({})", ap.id, NameOf(picker), spot.why);
-            SkyrimNet::ContextEvent(Fill(spot.why == "nobody else nearby already" ? "{initiator} and {partner} are already alone here." :
+            SkyrimNet::ContextEvent(Fill(spot.alreadyPrivate ? "{initiator} and {partner} are already alone here." :
                                                                                      "{initiator} looks around, but there is nowhere more private nearby.",
                                         picker, other, group),
                 picker, other, group);
@@ -1672,8 +1673,13 @@ namespace SNCasual
                 mover->EvaluatePackage();
             }
         }
-        logger::info("Approach #{}: {} picked GoSomewherePrivate; {} head for {} {:08X} {:.0f} units away ({} nearby there, {} here)", ap.id,
-            NameOf(picker), JoinNames(group), spot.bed ? "a bed" : "a quieter spot", spot.ref->GetFormID(), spot.distance, spot.bystanders, spot.here);
+        // Without this the partner often starts the scene in their very next reply, halfway there.
+        if (other && !ai.privateLeaveText.empty()) {
+            SkyrimNet::ContextEvent(Fill(ai.privateLeaveText, picker, other, group), picker, other, group);
+        }
+        logger::info("Approach #{}: {} picked GoSomewherePrivate; {} head for {} {:08X} {:.0f} units away ({} can see it, {} nearby there; {} and {} here)", ap.id,
+            NameOf(picker), JoinNames(group), spot.bed ? "a bed" : "a quieter spot", spot.ref->GetFormID(), spot.distance, spot.viewers, spot.bystanders,
+            spot.viewersHere, spot.here);
         if (Settings::Get().effects.sceneToasts) {
             ConfigUI::Get().ShowToast(NameOf(picker) + " leads " + (other ? NameOf(other) : std::string{ "them" }) + " somewhere private", "Approach");
         }

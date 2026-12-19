@@ -77,11 +77,11 @@ quiet for 30 seconds while a push is still to come, it comes early, spoken, so a
 interrupted conversation picks up again.
 
 **Private places** (*Classic: go somewhere private*, Location tab, off by default): before a Classic
-NPC-only scene, the NPCs walk to a free bed or a spot with fewer people around (by furniture or an idle
-marker) and the scene starts there. It uses SkyrimNet's walk package, so it needs SkyrimNet. With a
+NPC-only scene, the NPCs walk to a spot fewer people can see (at most 2; walls and closed doors block the view), a free
+bed if there is one, and the scene starts there. It uses SkyrimNet's walk package, so it needs SkyrimNet. With a
 follower in the group the spot stays within 1500 units of you (*private place radius with a follower*), so
 follower frameworks that teleport companions back at around 2000 units leave them alone. If nowhere
-quieter is close, someone is seated, or the walk takes over a minute, the scene starts where they are.
+like that is close, someone is seated, or the walk takes over a minute, the scene starts where they are.
 
 **Groups**: *Max participants* above 2 lets a pairing grow. Each extra member who qualifies joins
 on a *Group chance* roll. Everyone in a group must like and see each other. AI-driven groups stop

@@ -28,6 +28,11 @@
   The spot is within 1500 units; the walk is kept going through every line, and if someone is still stuck after
   the private walk timeout plus 30 s, everyone gathers around whoever got closest before the cue is spoken.
   Someone who arrives first may drift or sit down nearby; that no longer holds the others up.
+- **Private means out of sight:** private spots (the action and Classic private places) are now picked by how many
+  people can see them, with walls and closed doors blocking the view, then a free bed, then how crowded it is.
+  A spot more than 2 people can see is never picked. It used to count everyone nearby, even behind a wall.
+- **No starting halfway there:** when they set off, both are told they are still walking (*private walk text*), and
+  the cue on arrival now says they are there and may begin.
 - **Lost cues:** SkyrimNet drops a narration that waits more than 15 seconds behind other talk, so in a busy inn
   the private spot cue and the nudges could vanish unspoken. The private cue now waits for a gap, and any of
   them that gets no line within 20 seconds is sent again (twice at most).
