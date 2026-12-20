@@ -10,6 +10,11 @@
 - **One approach at a time** (AI-driven): new setting *Max approaches at once*, default 1. A new approach
   starts only after the current one ends in a scene, a "no" or a timeout, so two conversations no longer talk
   over each other in SkyrimNet's queue. Classic scenes and solos are not affected.
+- **Quiet bystanders** (AI-driven, optional, off by default): holds SkyrimNet's *speaker strictness* on Strict while
+  an approach is talking, so other NPCs interrupt less, and puts your own choice back when it ends. For the flirty
+  approach only, or all AI approaches. Your choice is kept in a recovery file, so it also comes back after a crash
+  or quitting mid-approach (when a save is next loaded). If Political Engine is installed, the switch goes through
+  its shared strictness API (needs a version that has one; with an older one SNCasual leaves the setting alone).
 - **Walk check:** six seconds into an approach, if nobody is walking because another mod's package outranks
   SNCasual's, the approach ends at once ("held by <package>", failed-approach reason `held:<package>`) instead
   of waiting out the timeout. No desperation is added.

@@ -169,6 +169,8 @@ namespace SNCasual
         [[nodiscard]] bool AIDriven();
         bool StartApproach(const Group& a_group);
         void CheckApproaches();
+        // Holds SkyrimNet's speaker selector on strict for the approaches that are talking (ai.quietBystanders).
+        void UpdateQuiet() const;
         void EndApproach(const Approach& a_approach, bool a_sceneStarted, const char* a_why);
         bool TakeLlmCall();
         static void StopWalks(const Approach& a_approach);

@@ -112,6 +112,7 @@ namespace SNCasual
         auto& ai = s.ai;
         ClampValue(ai.maxLlmCallsPerMinute, 1, 30);
         ClampValue(ai.maxApproaches, 1, 5);
+        ClampValue(ai.quietBystanders, 0, 2);
         if (ai.privateArrivalText == "{initiator} and {partner} have slipped away from everyone else and are finally alone together.") {
             ai.privateArrivalText = AISettings{}.privateArrivalText;  // saved before the text said they may begin
         }

@@ -6,6 +6,7 @@
 #include "SexLabBridge.h"
 #include "Settings.h"
 #include "SkyrimNet.h"
+#include "Strictness.h"
 
 namespace
 {
@@ -31,16 +32,21 @@ namespace
         case SKSE::MessagingInterface::kDataLoaded:
             SNCasual::ConfigUI::Get().Init();
             SNCasual::SkyrimNet::Init();
+            SNCasual::Strictness::Init();
             SNCasual::SkyrimNet::OnPrivatePicked([](RE::FormID a_actor) { SNCasual::Core::Get().GoPrivate(a_actor); });
             SNCasual::SexLab::ListenToOStimNet();
             SNCasual::Hotkeys::Register();
             SNCasual::Core::Get().StartTimer();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
+            SNCasual::Strictness::Reset();
             SNCasual::Core::Get().SetGameReady(false);
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
         case SKSE::MessagingInterface::kNewGame:
+            if (a_msg->type == SKSE::MessagingInterface::kNewGame) {
+                SNCasual::Strictness::Reset();  // no kPreLoadGame before a new game
+            }
             SNCasual::SexLab::RequestInit();
             SNCasual::Core::Get().SetGameReady(true);
             SNCasual::ConfigUI::Get().PushState();

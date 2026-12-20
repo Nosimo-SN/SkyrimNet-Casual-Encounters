@@ -22,6 +22,14 @@ namespace SNCasual
         kArousalMod = 2 // SexLab Aroused / OSL Aroused faction rank only
     };
 
+    // When SkyrimNet's speaker selector is held on strict (AI-driven approaches).
+    enum class QuietBystanders : std::int32_t
+    {
+        kOff = 0,
+        kFlirty = 1,  // only while the flirty approach is on
+        kAll = 2
+    };
+
     enum class NotifyLevel : std::int32_t
     {
         kOff = 0,
@@ -153,6 +161,7 @@ namespace SNCasual
     {
         bool classicEvents{ true };            // Classic: tell SkyrimNet about each scene SNCasual starts
         std::int32_t maxLlmCallsPerMinute{ 4 };  // AI-driven: prompts SNCasual sends (1..30)
+        std::int32_t quietBystanders{ static_cast<std::int32_t>(QuietBystanders::kOff) };  // hold SkyrimNet's speaker selector on strict while they talk
         std::int32_t maxApproaches{ 1 };       // AI-driven: approaches in progress at once (walk + talk, until scene/no/timeout)
         float approachTimeout{ 45.0f };        // real seconds to reach the partner
         float arrivalDistance{ 200.0f };       // game units that count as "arrived"
@@ -226,7 +235,7 @@ namespace SNCasual
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(RelationshipSettings, playerGainEnabled, useSlen, gainChance, showNotifications, npcBondsEnabled, npcBondsWriteVanilla, npcBondMax, uniqueOnly)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(FilterSettings, skipSameSex, noMultipleMales, femalesOnly, futaOnly, excludedRaces, excludedFactions, excludeEssential, creaturesAllowed, creatureArousal, noCreaturesWithMales, respectMarriage, respectOrientation, orientationExperiment, locationBlacklist)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LocationSettings, scanRadius, preferBeds, bedRadius, limitBystanders, maxBystanders, skipCities, skipInns, skipCastles, pauseNearChildren, privatePlaces, privateRadius, privateFollowerRadius, privateWalkTimeout, calmBystanders, calmRadius, calmDuration)
-    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AISettings, classicEvents, maxLlmCallsPerMinute, maxApproaches, approachTimeout, arrivalDistance, watchSeconds, retryHoldSeconds, groupAwarenessText, groupPromptText, nudgeSpeaks, nudgeText, flirtyApproach, flirtyWatchSeconds, flirtyAwarenessText, flirtyOpenText, flirtyEarlyText, flirtyEarlySpeaks, flirtyLateText, flirtyLateSpeaks, privateAction, privateLeaveText, privateArrivalText, declineCooldownMinutes, desperationMax, chancePerLevel, pairBarHours, desperateLessPicky, desperationDecayHours, classicText, soloText, soloRejectedText, awarenessText, promptText)
+    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AISettings, classicEvents, maxLlmCallsPerMinute, maxApproaches, quietBystanders, approachTimeout, arrivalDistance, watchSeconds, retryHoldSeconds, groupAwarenessText, groupPromptText, nudgeSpeaks, nudgeText, flirtyApproach, flirtyWatchSeconds, flirtyAwarenessText, flirtyOpenText, flirtyEarlyText, flirtyEarlySpeaks, flirtyLateText, flirtyLateSpeaks, privateAction, privateLeaveText, privateArrivalText, declineCooldownMinutes, desperationMax, chancePerLevel, pairBarHours, desperateLessPicky, desperationDecayHours, classicText, soloText, soloRejectedText, awarenessText, promptText)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(EffectSettings, sexlabVoiceForSolo, notifications, sceneToasts, toastSeconds, popupX, popupY)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DebugSettings, logLevel)
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SettingsData, schema, general, arousal, participants, relationships, filters, location, ai, effects, debug)

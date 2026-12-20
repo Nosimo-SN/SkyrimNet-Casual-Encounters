@@ -76,6 +76,13 @@ and there are two nudges instead of one: a flirt a quarter of the way through an
 quiet for 30 seconds while a push is still to come, it comes early, spoken, so a stalled or
 interrupted conversation picks up again.
 
+**Quiet bystanders** (*AI-driven: quiet bystanders while they talk*, off by default): holds SkyrimNet's speaker
+strictness on Strict from the opening line until the approach ends, then restores your own choice. It is a
+SkyrimNet-wide setting, so followers chime in less with you too while it is on; NPCs you talk to still answer. It
+does not stop conversations SkyrimNet's GameMaster starts. SkyrimNet saves the setting, so SNCasual keeps your
+choice in `PoliticalEngine-speaker-restore.ini` next to the SKSE logs and restores it on the next load after a
+crash. The file is shared with Political Engine (optional), which does the switching for both mods when installed.
+
 **Private places** (*Classic: go somewhere private*, Location tab, off by default): before a Classic
 NPC-only scene, the NPCs walk to a spot fewer people can see (at most 2; walls and closed doors block the view), a free
 bed if there is one, and the scene starts there. It uses SkyrimNet's walk package, so it needs SkyrimNet. With a

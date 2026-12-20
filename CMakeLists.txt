@@ -45,6 +45,7 @@ set(SNCASUAL_SOURCES
     src/Relationships.cpp
     src/SexLabBridge.cpp
     src/SkyrimNet.cpp
+    src/Strictness.cpp
     src/Rules.cpp
     src/Core.cpp
     src/ConfigUI.cpp

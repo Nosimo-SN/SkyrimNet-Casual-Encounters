@@ -8,6 +8,7 @@ SNCasual's own code (everything not listed below) is under the MIT License in [L
 | --- | --- | --- |
 | `extern/SkyrimNet/PublicAPI.h`, `PublicAPIDiaryQuery.h`, `PublicAPIMemoryQuery.h` | SkyrimNet plugin API headers, (c) 2025-2026 Fateless.Ai | MIT (notice kept in each file). SkyrimNet itself is not open source and is not included. |
 | `extern/MagelightUI_API.h` | Magelight UI public API header, (c) 2026 Severause | MIT, see `extern/MagelightUI_LICENSE.txt` |
+| `extern/PoliticalEngineStrictAPI.h` | Political Engine shared strictness API header (interface declarations only) | Part of Political Engine, copied as its API documentation asks clients to do. Political Engine is optional and is not included. |
 
 ## Compile-time stubs (`papyrus/stubs`)
 

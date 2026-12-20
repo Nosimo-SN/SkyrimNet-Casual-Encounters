@@ -7,6 +7,7 @@
 #include "ConfigUI.h"
 #include "SexLabBridge.h"
 #include "SkyrimNet.h"
+#include "Strictness.h"
 
 namespace SNCasual
 {
@@ -217,6 +218,7 @@ namespace SNCasual
         ConfigUI::Get().HideIfOrphaned();
         CheckEncounters();
         CheckApproaches();
+        UpdateQuiet();
         CheckPrivateWalks();
         if (!_requirementsChecked && _clock - _readyAt >= 10.0) {
             CheckRequirements();  // SexLab answers through Papyrus, so give it a few seconds
@@ -1127,6 +1129,22 @@ namespace SNCasual
                 "Approach");
         }
         return true;
+    }
+
+    void Core::UpdateQuiet() const
+    {
+        const auto& s = Settings::Get();
+        const auto when = static_cast<QuietBystanders>(s.ai.quietBystanders);
+        std::vector<std::uint32_t> ids;
+        if (s.general.enabled && (when == QuietBystanders::kAll || (when == QuietBystanders::kFlirty && s.ai.flirtyApproach))) {
+            for (const auto& ap : _approaches) {
+                // From the opening line on, not during the walk over.
+                if (ap.stage == Approach::Stage::kPrompted || ap.stage == Approach::Stage::kWaitingQuiet) {
+                    ids.push_back(ap.id);
+                }
+            }
+        }
+        Strictness::Update(ids);
     }
 
     void Core::CheckApproaches()

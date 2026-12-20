@@ -154,6 +154,7 @@ const RESERVED = new Set([0x01, 0x0F, 0x1C, 0xC9, 0x3F, 0x43, 0x58]); // Esc, Ta
 // ---------------------------------------------------------------- schema
 const MODES = [["1", "AI-driven: SkyrimNet decides (default)"], ["0", "Classic: SNCasual starts scenes"]];
 const SOURCES = [["0", "Auto: arousal mod if found"], ["1", "Built-in"], ["2", "Arousal mod only"]];
+const QUIET = [[0, "Off"], [1, "Flirty approach only"], [2, "All AI approaches"]];
 const NOTIFY = [["0", "Off"], ["1", "Errors only"], ["2", "Everything"]];
 
 const LOGLEVELS = [["0", "Trace"], ["1", "Debug"], ["2", "Info"], ["3", "Warnings"], ["4", "Errors"], ["6", "Off"]];
@@ -288,6 +289,7 @@ const TABS = [
     { key: "ai.privateLeaveText", label: "AI-driven: private walk text", type: "text", help: "Told to both when they set off, so they wait until they get there (nobody is made to speak). Empty: send nothing." },
     { key: "ai.privateArrivalText", label: "AI-driven: private spot text", type: "text", help: "Said as a cue when they reach the private spot. {initiator} is the one who picked the action, {partner} the other." },
     { key: "ai.maxApproaches", label: "AI-driven: max approaches at once", type: "range", min: 1, max: 5, step: 1, help: "A new approach starts only when fewer than this many are still walking over or talking (until a scene, a no or a timeout). SkyrimNet runs one conversation at a time, so approaches at the same time talk over each other. Classic scenes and solos are not affected." },
+    { key: "ai.quietBystanders", label: "AI-driven: quiet bystanders while they talk", type: "select", options: QUIET, help: "Holds SkyrimNet's speaker strictness on Strict from the opening line until the approach ends, so other NPCs interrupt less, then puts your own choice back. It is a SkyrimNet-wide setting: followers and bystanders chime in less with you too; NPCs you talk to still answer. Flirty approach only: just while the flirty approach is on. With Political Engine, the two mods share the switch." },
     { key: "ai.maxLlmCallsPerMinute", label: "AI-driven: prompts per minute", type: "range", min: 1, max: 30, step: 1, help: "Each approach makes one NPC speak (one AI call, plus SkyrimNet's usual replies). Approaches beyond this wait." }
   ]},
   { id: "effects", title: "Effects", lead: "Aroused idles and shaders are left to your arousal mod.", fields: [
