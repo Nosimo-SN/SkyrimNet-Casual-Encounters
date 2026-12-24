@@ -29,30 +29,6 @@ namespace SNCasual
         constexpr double kCueAnswerSeconds = 20.0;  // no line by then: SkyrimNet dropped the cue (it drops them after 15 s)
         constexpr std::int32_t kMinSexLabVersion = 16200;  // SexLabUtil.GetVersion() of SexLab 1.62
 
-        // SkyrimNet 1.5 (Actions v2): is SkyrimNet SexLab's content written for it? 0.37.x ships only version 1 actions, whose
-        // prompt still asks for an "ACTION" line; under 1.5 its scenes may then never start. -1: its folder was not found.
-        int SexLabActionsReady()
-        {
-            const std::filesystem::path dir{ "Data/SKSE/Plugins/SkyrimNet/external/goodprovider.sexlab/actions" };
-            std::error_code ec;
-            if (!std::filesystem::is_directory(dir, ec)) {
-                return -1;
-            }
-            for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-                if (entry.path().extension() != ".yaml") {
-                    continue;
-                }
-                std::ifstream file(entry.path());
-                std::string line;
-                while (std::getline(file, line)) {
-                    if (line.starts_with("version: 2") || line.starts_with("version: \"2\"")) {
-                        return 1;
-                    }
-                }
-            }
-            return 0;
-        }
-
         std::string JoinNames(const std::vector<RE::Actor*>& a_actors)
         {
             std::string out;
@@ -2138,19 +2114,6 @@ namespace SNCasual
         }
         if (const auto sn = SkyrimNet::Problem(); !sn.empty()) {
             problems.push_back(sn);
-        }
-        // AI-driven scenes start through SkyrimNet SexLab's actions when SexLab is installed (OStimNet otherwise).
-        if (SkyrimNet::ActionsV2() && SexLab::Found() && SexLab::LockerAvailable() && general.enabled &&
-            general.mode == static_cast<std::int32_t>(Mode::kAIDriven)) {
-            const int ready = SexLabActionsReady();
-            logger::info("SkyrimNet API v{}: SkyrimNet SexLab actions {}", SkyrimNet::ApiVersion(),
-                ready > 0 ? "include version 2 ones" : ready == 0 ? "are all version 1" : "folder not found; not checked");
-            if (ready == 0) {
-                problems.emplace_back("This SkyrimNet (1.5 or newer) picks actions in a new way, and the installed SkyrimNet SexLab was "
-                                      "made for older versions. In AI-driven mode NPCs will still talk, but SexLab scenes may not start. "
-                                      "Update SkyrimNet SexLab when a version for SkyrimNet 1.5 is out, or set Mode to Classic on the "
-                                      "General tab.");
-            }
         }
         if (const auto ml = ConfigUI::Get().Problem(); !ml.empty()) {
             problems.push_back(ml);

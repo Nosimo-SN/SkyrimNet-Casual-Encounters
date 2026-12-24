@@ -41,7 +41,7 @@ Magelight UI's launcher (or set *Open settings hotkey* on the General tab).
 | Magelight UI 1.11.0 or newer | The settings page, popups and the consent box |
 | SkyrimNet (C++ API v11 or newer; played on 1.4.2, ready for 1.5) | AI-driven mode and SkyrimNet events. Without it, Classic still works |
 | powerofthree's Papyrus Extender | The AI-driven walk-over (SkyrimNet already needs it) |
-| SkyrimNet SexLab | Recommended: narrates scenes, and in AI-driven mode its sex action starts them. On SkyrimNet 1.5 it needs a version made for 1.5 (0.37.x is not): SNCasual says so at startup |
+| SkyrimNet SexLab | Recommended: narrates scenes, and in AI-driven mode its sex action starts them. On SkyrimNet 1.5, see [SkyrimNet 1.5](#skyrimnet-15) |
 | SexLab Aroused or OSL Aroused | Optional. Read when found; otherwise SNCasual's built-in arousal is used |
 | SexLab Eager NPCs (SLEN) | Optional. When found, scenes with you use SLEN's relationship roll and message |
 | OStimNet | Needed for OStim scenes in AI-driven mode |
@@ -216,6 +216,23 @@ OStimNet to start scenes; without it, use Classic.
 With **OStimNet** in AI-driven mode, any OStim scene with both of them counts as success, a hug, kiss or
 dance included (the log names the type). When OStimNet's LLM evaluation accepts a scene, SNCasual waits
 up to 2 more minutes for it to start; a declined evaluation counts as a "no".
+
+## SkyrimNet 1.5
+
+SNCasual is ready for SkyrimNet 1.5 (checked against 1.5.0-rc1's files, not yet in game; played on 1.4.2). It uses no 1.5 features yet.
+
+SkyrimNet 1.5 picks NPC actions in a new way: the reply names one from a short menu of labels, and a check afterwards
+decides whether it runs. In AI-driven mode the scene itself is started by another mod's action, so on 1.5 it also needs
+that mod to support the new format:
+
+- **SexLab:** SkyrimNet SexLab. 0.37.11 (the version checked) uses only the old format, so on 1.5 NPCs may agree and
+  talk but never start the scene. Use a SkyrimNet SexLab version made for SkyrimNet 1.5 when one is out.
+- **OStim:** OStimNet. 2.12.0 (released 2026-12-24) also uses only the old format. Check its page for a version made
+  for 1.5.
+
+Until then, use Classic mode on SkyrimNet 1.5, or stay on SkyrimNet 1.4.x for AI-driven mode. Classic starts scenes
+through SexLab or OStim directly and doesn't depend on either mod. *GoSomewherePrivate* is SNCasual's own action and
+still works on 1.5: it's listed under Other there.
 
 ## Renamed from SNCE
 
