@@ -16,6 +16,7 @@ namespace SNCasual::SkyrimNet
     namespace
     {
         constexpr int kMinApiVersion = 11;  // event registration with an audience
+        constexpr int kActionsV2Version = 20;  // SkyrimNet 1.5.0: Actions v2 and the new prompt layout
         constexpr auto kOwner = "SNCasual"sv;
         // SkyrimNet's own conversations run TalkToNPC/TalkToPlayer at priority 30 (seen in SkyrimNet.log);
         // -1 ("configured default") resolved to 0, which inn sandbox and furniture packages beat.
@@ -40,6 +41,7 @@ namespace SNCasual::SkyrimNet
         }
 
         bool g_available{ false };
+        int g_apiVersion{ 0 };
         std::string g_problem;  // why SkyrimNet is not usable, for the load-time popup
         std::mutex g_speechLock;
         std::unordered_map<RE::FormID, std::chrono::steady_clock::time_point> g_lastLine;
@@ -189,7 +191,8 @@ namespace SNCasual::SkyrimNet
                 return;
             }
             const bool ok = PublicRegisterCPPAction("GoSomewherePrivate",
-                "Lead the person you are flirting with away to a quieter, more private spot nearby, right now, so the two of you can be alone together.",
+                "Lead the person you are flirting with away to a quieter, more private spot nearby, right now, so the two of you can be alone together. "
+                "Only when you set off with them now: not when you only suggest it, ask about it or put it off for later.",
                 [](RE::Actor* a_actor) {
                     if (!a_actor) {
                         return false;
@@ -247,6 +250,7 @@ namespace SNCasual::SkyrimNet
             return;
         }
         const int version = PublicGetVersion ? PublicGetVersion() : 0;
+        g_apiVersion = version;
         if (version < kMinApiVersion || !PublicRegisterEvent || !PublicIsActorBusy) {
             logger::warn("SkyrimNet API v{} is too old (SNCasual needs v{}); AI-driven mode will run as Classic", version, kMinApiVersion);
             g_problem = std::format("SkyrimNet is too old (API v{}; SNCasual needs v{}). Classic scenes still work; AI-driven mode and SkyrimNet events are off.", version, kMinApiVersion);
@@ -274,6 +278,11 @@ namespace SNCasual::SkyrimNet
                 registered = true;
             }
         }
+        if (version >= kActionsV2Version) {
+            // SkyrimNet 1.5: the reply names its action from a menu of labels; a check afterwards decides whether it runs.
+            logger::info("SkyrimNet API v{} found (1.5 or newer: Actions v2; GoSomewherePrivate is a v1 action, listed under Other)", version);
+            return;
+        }
         logger::info("SkyrimNet API v{} found", version);
     }
 
@@ -285,6 +294,16 @@ namespace SNCasual::SkyrimNet
     bool Available()
     {
         return g_available;
+    }
+
+    int ApiVersion()
+    {
+        return g_apiVersion;
+    }
+
+    bool ActionsV2()
+    {
+        return g_available && g_apiVersion >= kActionsV2Version;
     }
 
     bool SpokeSince(RE::FormID a_actor, std::chrono::steady_clock::time_point a_since)

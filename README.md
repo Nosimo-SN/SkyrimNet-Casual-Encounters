@@ -39,9 +39,9 @@ Magelight UI's launcher (or set *Open settings hotkey* on the General tab).
 | SKSE + Address Library for SKSE Plugins | The DLL. Use the builds made for your game version. Skyrim 1.7.104 needs SNCasual 0.9.1 or newer and an Address Library release that includes `versionlib-1-7-104-0.bin` |
 | SexLab Framework 1.62 or newer (SexLab P+ should work, untested) **or** OStim Standalone 7 or newer | Starts the scenes. One of them is enough; with both, pick under *Scene framework*. See [OStim](#ostim) for what needs SexLab |
 | Magelight UI 1.11.0 or newer | The settings page, popups and the consent box |
-| SkyrimNet (C++ API v11 or newer) | AI-driven mode and SkyrimNet events. Without it, Classic still works |
+| SkyrimNet (C++ API v11 or newer; played on 1.4.2, ready for 1.5) | AI-driven mode and SkyrimNet events. Without it, Classic still works |
 | powerofthree's Papyrus Extender | The AI-driven walk-over (SkyrimNet already needs it) |
-| SkyrimNet SexLab | Recommended: narrates scenes, and in AI-driven mode its sex action starts them |
+| SkyrimNet SexLab | Recommended: narrates scenes, and in AI-driven mode its sex action starts them. On SkyrimNet 1.5 it needs a version made for 1.5 (0.37.x is not): SNCasual says so at startup |
 | SexLab Aroused or OSL Aroused | Optional. Read when found; otherwise SNCasual's built-in arousal is used |
 | SexLab Eager NPCs (SLEN) | Optional. When found, scenes with you use SLEN's relationship roll and message |
 | OStimNet | Needed for OStim scenes in AI-driven mode |

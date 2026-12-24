@@ -11,6 +11,11 @@ namespace SNCasual::SkyrimNet
 
     // The C++ API was found and is new enough (event registration with an audience).
     [[nodiscard]] bool Available();
+    // SkyrimNet's C++ API version (0 when not found).
+    [[nodiscard]] int ApiVersion();
+    // SkyrimNet 1.5 or newer (API v20+): NPCs pick actions from a menu of labels, and a check after the reply decides
+    // whether one runs. Actions written for older versions (SkyrimNet SexLab 0.37) may no longer start.
+    [[nodiscard]] bool ActionsV2();
     // "" when SkyrimNet is usable, else a sentence for the load-time popup.
     [[nodiscard]] std::string Problem();
 

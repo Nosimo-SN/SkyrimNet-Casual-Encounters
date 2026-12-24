@@ -2,6 +2,14 @@
 
 ## 0.9.2-beta (unreleased)
 
+- **SkyrimNet 1.5 ready** (tested against 1.5.0-rc1's files, not yet in game): SNCasual is meant to run on SkyrimNet 1.2 to 1.5 (played on 1.4.2).
+  1.5 picks NPC actions in a new way: the reply names an action from a short menu, and a check afterwards decides
+  whether it runs. *GoSomewherePrivate* still works there (under Other, with a label SkyrimNet makes from its name), and its
+  description now says it is for leaving right now, not for suggesting it. If AI-driven mode would start scenes
+  through a SkyrimNet SexLab without version 2 actions (0.37.x), the startup message says scenes may not start
+  until it is updated, and suggests Classic. No SkyrimNet 1.5 features are used yet.
+- **Planned, after SkyrimNet 1.5's official release:** speaker turns for approaches (SkyrimNet 1.5's turn owners and
+  directed events): the cues reach only the speaker, and SNCasual hears whether each line was heard instead of guessing.
 - **SexLab is no longer required:** SexLab or OStim is enough. With only OStim, Classic scenes use it whatever
   *Scene framework* says; creatures and *Respect orientation* need SexLab. The startup message now appears only
   when both are missing, or when AI-driven mode has OStim but no OStimNet to start scenes.
